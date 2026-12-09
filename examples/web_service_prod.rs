@@ -526,10 +526,10 @@ impl ReadyCache {
     async fn check(&self) -> Result<(), String> {
         {
             let g = self.inner.lock().await;
-            if let Some((when, res)) = &g.last {
-                if when.elapsed() < self.ttl {
-                    return res.clone();
-                }
+            if let Some((when, res)) = &g.last
+                && when.elapsed() < self.ttl
+            {
+                return res.clone();
             }
         }
         let res = tokio::task::spawn_blocking(probe_models)

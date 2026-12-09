@@ -174,10 +174,10 @@ impl<R: Read> Read for LimitedReader<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         // Check if we've already hit the limit
         if self.is_limit_reached() {
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
-                format!("Memory limit of {} bytes exceeded", self.limit),
-            ));
+            return Err(io::Error::other(format!(
+                "Memory limit of {} bytes exceeded",
+                self.limit
+            )));
         }
 
         // Calculate how many bytes we can still read

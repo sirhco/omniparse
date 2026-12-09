@@ -205,7 +205,7 @@ pub fn filter_by_neighbor_density(
     }
     regions
         .into_iter()
-        .zip(keep.into_iter())
+        .zip(keep)
         .filter_map(|(r, k)| if k { Some(r) } else { None })
         .collect()
 }

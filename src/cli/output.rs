@@ -235,8 +235,7 @@ fn format_json<W: Write + ?Sized>(
         content,
     };
 
-    serde_json::to_writer_pretty(&mut *writer, &output)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    serde_json::to_writer_pretty(&mut *writer, &output).map_err(std::io::Error::other)?;
     writeln!(writer)?;
 
     Ok(())
@@ -266,8 +265,7 @@ fn format_detection_json<W: Write + ?Sized>(
         detected_by,
     };
 
-    serde_json::to_writer_pretty(&mut *writer, &output)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    serde_json::to_writer_pretty(&mut *writer, &output).map_err(std::io::Error::other)?;
     writeln!(writer)?;
 
     Ok(())
@@ -297,8 +295,7 @@ fn format_yaml<W: Write + ?Sized>(
         content,
     };
 
-    serde_yaml::to_writer(writer, &output)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
 }
@@ -320,8 +317,7 @@ fn format_detection_yaml<W: Write + ?Sized>(
         detected_by,
     };
 
-    serde_yaml::to_writer(writer, &output)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
 }

@@ -72,10 +72,8 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                 }
 
                 // Add newline for paragraph starts
-                if in_body && local_name == b"p" {
-                    if !text.is_empty() && !text.ends_with('\n') {
-                        text.push('\n');
-                    }
+                if in_body && local_name == b"p" && !text.is_empty() && !text.ends_with('\n') {
+                    text.push('\n');
                 }
             }
             Ok(Event::Text(e)) => {

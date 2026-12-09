@@ -8,7 +8,7 @@ use std::fs;
 
 // Helper function to read test data files
 fn read_test_file(path: &str) -> Vec<u8> {
-    fs::read(path).expect(&format!("Failed to read test file: {}", path))
+    fs::read(path).unwrap_or_else(|_| panic!("Failed to read test file: {}", path))
 }
 
 // Helper function to extract text content from result

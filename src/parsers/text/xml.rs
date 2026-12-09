@@ -30,13 +30,11 @@ impl XmlParser {
                     }
 
                     // Extract namespaces from attributes
-                    for attr in e.attributes() {
-                        if let Ok(attr) = attr {
-                            let key = String::from_utf8_lossy(attr.key.as_ref());
-                            if key.starts_with("xmlns") {
-                                let value = String::from_utf8_lossy(&attr.value).to_string();
-                                namespaces.insert(value);
-                            }
+                    for attr in e.attributes().flatten() {
+                        let key = String::from_utf8_lossy(attr.key.as_ref());
+                        if key.starts_with("xmlns") {
+                            let value = String::from_utf8_lossy(&attr.value).to_string();
+                            namespaces.insert(value);
                         }
                     }
                 }

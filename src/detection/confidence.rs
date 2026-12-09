@@ -52,25 +52,25 @@ mod tests {
     #[test]
     fn test_magic_bytes_confidence() {
         let confidence = calculate_confidence(DetectionMethod::MagicBytes);
-        assert!(confidence >= 0.9 && confidence <= 1.0);
+        assert!((0.9..=1.0).contains(&confidence));
     }
 
     #[test]
     fn test_content_analysis_confidence() {
         let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
-        assert!(confidence >= 0.6 && confidence <= 0.8);
+        assert!((0.6..=0.8).contains(&confidence));
     }
 
     #[test]
     fn test_extension_confidence() {
         let confidence = calculate_confidence(DetectionMethod::Extension);
-        assert!(confidence >= 0.3 && confidence <= 0.5);
+        assert!((0.3..=0.5).contains(&confidence));
     }
 
     #[test]
     fn test_unknown_confidence() {
         let confidence = calculate_confidence(DetectionMethod::Unknown);
-        assert!(confidence >= 0.0 && confidence <= 0.2);
+        assert!((0.0..=0.2).contains(&confidence));
     }
 
     #[test]

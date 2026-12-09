@@ -26,18 +26,20 @@ pub trait Preprocessor: Send + Sync {
 ///   lighting. Slower. Typical `k` ≈ 0.2, `window` ≈ 25.
 /// - `AdaptiveMean`: window-local mean minus a small offset. Cheaper than
 ///   Sauvola, similar behavior on many inputs.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub enum BinarizeMode {
+    #[default]
     Otsu,
-    Sauvola { window: u32, k: f32, r: f32 },
-    AdaptiveMean { window: u32, offset: i32 },
+    Sauvola {
+        window: u32,
+        k: f32,
+        r: f32,
+    },
+    AdaptiveMean {
+        window: u32,
+        offset: i32,
+    },
     Disabled,
-}
-
-impl Default for BinarizeMode {
-    fn default() -> Self {
-        BinarizeMode::Otsu
-    }
 }
 
 /// Preprocessor options.
@@ -159,12 +161,11 @@ impl Preprocessor for ImageprocPreprocessor {
             BinarizeMode::Disabled => gray,
         };
 
-        if self.cfg.deskew {
-            if let Some(angle) = estimate_skew(&gray) {
-                if angle.abs() > self.cfg.deskew_min_radians {
-                    gray = rotate_gray(&gray, -angle)?;
-                }
-            }
+        if self.cfg.deskew
+            && let Some(angle) = estimate_skew(&gray)
+            && angle.abs() > self.cfg.deskew_min_radians
+        {
+            gray = rotate_gray(&gray, -angle)?;
         }
 
         Ok(gray)
@@ -299,8 +300,8 @@ fn box_filter(img: &GrayImage, radius: u32, combine: fn(u8, u8) -> u8, init: u8)
 pub fn clahe(img: &GrayImage, grid: u32, clip_limit: f32) -> GrayImage {
     let (w, h) = img.dimensions();
     let grid = grid.max(2);
-    let tile_w = ((w + grid - 1) / grid).max(1);
-    let tile_h = ((h + grid - 1) / grid).max(1);
+    let tile_w = w.div_ceil(grid).max(1);
+    let tile_h = h.div_ceil(grid).max(1);
 
     let mut maps: Vec<[u8; 256]> = Vec::with_capacity((grid * grid) as usize);
     for ty in 0..grid {

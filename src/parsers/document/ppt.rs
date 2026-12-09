@@ -92,7 +92,7 @@ fn extract_readable_text(data: &[u8]) -> String {
         let byte = data[i];
 
         // Check if byte is printable ASCII or common whitespace
-        if (byte >= 32 && byte <= 126) || byte == b'\n' || byte == b'\r' || byte == b'\t' {
+        if (32..=126).contains(&byte) || byte == b'\n' || byte == b'\r' || byte == b'\t' {
             current_word.push(byte);
         } else if byte == 0 && !current_word.is_empty() {
             // Null byte might indicate end of text sequence
@@ -124,25 +124,23 @@ fn extract_readable_text(data: &[u8]) -> String {
             current_word.clear();
         } else if !current_word.is_empty() {
             // Non-text byte encountered
-            if current_word.len() >= 3 {
-                if let Ok(s) = String::from_utf8(current_word.clone()) {
-                    if is_likely_text(&s) {
-                        text.push_str(&s);
-                        text.push(' ');
-                    }
-                }
+            if current_word.len() >= 3
+                && let Ok(s) = String::from_utf8(current_word.clone())
+                && is_likely_text(&s)
+            {
+                text.push_str(&s);
+                text.push(' ');
             }
             current_word.clear();
         }
     }
 
     // Handle any remaining text
-    if current_word.len() >= 3 {
-        if let Ok(s) = String::from_utf8(current_word) {
-            if is_likely_text(&s) {
-                text.push_str(&s);
-            }
-        }
+    if current_word.len() >= 3
+        && let Ok(s) = String::from_utf8(current_word)
+        && is_likely_text(&s)
+    {
+        text.push_str(&s);
     }
 
     // Clean up the text
@@ -179,10 +177,11 @@ fn should_add_slide_separator(s: &str, current_text: &str, last_was_marker: bool
     if current_text.len() > 100 && s.len() > 10 && s.len() < 100 {
         // Check if it looks like a title (starts with capital, no lowercase at start)
         let first_char = s.chars().next();
-        if let Some(c) = first_char {
-            if c.is_uppercase() && !s.contains("  ") {
-                return true;
-            }
+        if let Some(c) = first_char
+            && c.is_uppercase()
+            && !s.contains("  ")
+        {
+            return true;
         }
     }
 
@@ -269,24 +268,27 @@ fn extract_ole2_metadata(data: &[u8]) -> Result<Vec<(String, MetadataValue)>> {
     // This is a heuristic approach that works for many PPT files
 
     // Try to find title
-    if let Some(title) = extract_property_string(data, b"Title") {
-        if !title.is_empty() && title.len() < 200 {
-            metadata.push(("title".to_string(), MetadataValue::Text(title)));
-        }
+    if let Some(title) = extract_property_string(data, b"Title")
+        && !title.is_empty()
+        && title.len() < 200
+    {
+        metadata.push(("title".to_string(), MetadataValue::Text(title)));
     }
 
     // Try to find author
-    if let Some(author) = extract_property_string(data, b"Author") {
-        if !author.is_empty() && author.len() < 200 {
-            metadata.push(("author".to_string(), MetadataValue::Text(author)));
-        }
+    if let Some(author) = extract_property_string(data, b"Author")
+        && !author.is_empty()
+        && author.len() < 200
+    {
+        metadata.push(("author".to_string(), MetadataValue::Text(author)));
     }
 
     // Try to find subject
-    if let Some(subject) = extract_property_string(data, b"Subject") {
-        if !subject.is_empty() && subject.len() < 200 {
-            metadata.push(("subject".to_string(), MetadataValue::Text(subject)));
-        }
+    if let Some(subject) = extract_property_string(data, b"Subject")
+        && !subject.is_empty()
+        && subject.len() < 200
+    {
+        metadata.push(("subject".to_string(), MetadataValue::Text(subject)));
     }
 
     Ok(metadata)
@@ -312,10 +314,11 @@ fn extract_property_string(data: &[u8], property_name: &[u8]) -> Option<String> 
                 }
 
                 // Try to extract a null-terminated string
-                if let Some(value) = extract_null_terminated_string(&data[pos..], 100) {
-                    if value.len() >= 2 && is_likely_text(&value) {
-                        return Some(value);
-                    }
+                if let Some(value) = extract_null_terminated_string(&data[pos..], 100)
+                    && value.len() >= 2
+                    && is_likely_text(&value)
+                {
+                    return Some(value);
                 }
             }
         }
@@ -332,7 +335,7 @@ fn extract_null_terminated_string(data: &[u8], max_len: usize) -> Option<String>
         if byte == 0 {
             break;
         }
-        if byte >= 32 && byte <= 126 {
+        if (32..=126).contains(&byte) {
             bytes.push(byte);
         } else if !bytes.is_empty() {
             // Non-printable character after we've started collecting

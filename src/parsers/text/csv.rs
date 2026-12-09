@@ -12,7 +12,7 @@ impl CsvParser {
     /// Detect the delimiter used in the CSV
     fn detect_delimiter(data: &[u8]) -> u8 {
         // Try common delimiters and see which one produces the most consistent columns
-        let delimiters = [b',', b';', b'\t', b'|'];
+        let delimiters = *b",;\t|";
         let sample_size = data.len().min(1024);
         let sample = &data[..sample_size];
 
@@ -33,15 +33,15 @@ impl CsvParser {
                     .collect();
 
                 // Check consistency (all lines should have similar counts)
-                if let Some(&first_count) = counts.first() {
-                    if first_count > 0 {
-                        let consistent = counts.iter().filter(|&&c| c == first_count).count();
-                        let score = consistent * first_count;
+                if let Some(&first_count) = counts.first()
+                    && first_count > 0
+                {
+                    let consistent = counts.iter().filter(|&&c| c == first_count).count();
+                    let score = consistent * first_count;
 
-                        if score > best_score {
-                            best_score = score;
-                            best_delimiter = delimiter;
-                        }
+                    if score > best_score {
+                        best_score = score;
+                        best_delimiter = delimiter;
                     }
                 }
             }

@@ -310,7 +310,7 @@ fn engine_runs_end_to_end_with_custom_recognizer() {
 #[test]
 fn engine_renders_two_lines_with_newline_and_word_spaces() {
     use image::{DynamicImage, RgbaImage};
-    use omniparse::ocr::{OcrEngine, prototypes::BUNDLED_GLYPHS};
+    use omniparse::ocr::prototypes::BUNDLED_GLYPHS;
 
     // Build a canvas with three glyphs arranged "H H" on line 1 and "I" on
     // line 2. Large margins + 4× scale so preprocess doesn't erode strokes

@@ -116,12 +116,12 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                         in_table = true;
                         // Extract table name from table:name attribute
                         for attr in e.attributes() {
-                            if let Ok(attr) = attr {
-                                if attr.key.local_name().as_ref() == b"name" {
-                                    current_table_name =
-                                        String::from_utf8_lossy(&attr.value).to_string();
-                                    break;
-                                }
+                            if let Ok(attr) = attr
+                                && attr.key.local_name().as_ref() == b"name"
+                            {
+                                current_table_name =
+                                    String::from_utf8_lossy(&attr.value).to_string();
+                                break;
                             }
                         }
                     }
@@ -134,12 +134,11 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                         // Check for repeated cells attribute
                         let mut repeat_count = 1;
                         for attr in e.attributes() {
-                            if let Ok(attr) = attr {
-                                if attr.key.local_name().as_ref() == b"number-columns-repeated" {
-                                    if let Ok(count_str) = String::from_utf8(attr.value.to_vec()) {
-                                        repeat_count = count_str.parse().unwrap_or(1);
-                                    }
-                                }
+                            if let Ok(attr) = attr
+                                && attr.key.local_name().as_ref() == b"number-columns-repeated"
+                                && let Ok(count_str) = String::from_utf8(attr.value.to_vec())
+                            {
+                                repeat_count = count_str.parse().unwrap_or(1);
                             }
                         }
                         // Will be filled with actual text or empty strings

@@ -39,13 +39,13 @@ impl Parser for PdfParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Tier 1 — strict load.
         match Document::load_mem(data) {
-            Ok(doc) => return finalize_from_doc(doc, mime_type, "strict", false),
+            Ok(doc) => finalize_from_doc(doc, mime_type, "strict", false),
             Err(strict_err) => {
                 // Tier 2 — truncate trailing junk after the last %%EOF.
-                if let Some(truncated) = repair_trailing_junk(data) {
-                    if let Ok(doc) = Document::load_mem(&truncated) {
-                        return finalize_from_doc(doc, mime_type, "repaired_xref", true);
-                    }
+                if let Some(truncated) = repair_trailing_junk(data)
+                    && let Ok(doc) = Document::load_mem(&truncated)
+                {
+                    return finalize_from_doc(doc, mime_type, "repaired_xref", true);
                 }
                 // Tier 3 — raw content-stream scan. Pure byte heuristic.
                 let scanned = raw_scan_text(data);
@@ -57,34 +57,32 @@ impl Parser for PdfParser {
                     // linearization and Identity-H + /ToUnicode CMaps
                     // (Lucidchart exports, Word print-to-PDF, etc.).
                     #[cfg(feature = "pdf-extract")]
-                    if let Some(extracted) = try_pdf_extract(data) {
-                        if looks_like_text(&extracted) {
-                            let mut metadata = Metadata::new();
-                            metadata.insert(
-                                "pdf_parse_strategy".to_string(),
-                                MetadataValue::Text("pdf_extract".to_string()),
-                            );
-                            metadata.insert(
-                                "pdf_parse_partial".to_string(),
-                                MetadataValue::Boolean(true),
-                            );
-                            metadata.insert(
-                                "pdf_parse_error".to_string(),
-                                MetadataValue::Text(strict_err.to_string()),
-                            );
-                            if let Some(version) = scan_pdf_version(data) {
-                                metadata.insert(
-                                    "pdf_version".to_string(),
-                                    MetadataValue::Text(version),
-                                );
-                            }
-                            return Ok(ExtractionResult {
-                                mime_type: mime_type.to_string(),
-                                content: Content::Text(extracted),
-                                metadata,
-                                detection_confidence: 1.0,
-                            });
+                    if let Some(extracted) = try_pdf_extract(data)
+                        && looks_like_text(&extracted)
+                    {
+                        let mut metadata = Metadata::new();
+                        metadata.insert(
+                            "pdf_parse_strategy".to_string(),
+                            MetadataValue::Text("pdf_extract".to_string()),
+                        );
+                        metadata.insert(
+                            "pdf_parse_partial".to_string(),
+                            MetadataValue::Boolean(true),
+                        );
+                        metadata.insert(
+                            "pdf_parse_error".to_string(),
+                            MetadataValue::Text(strict_err.to_string()),
+                        );
+                        if let Some(version) = scan_pdf_version(data) {
+                            metadata
+                                .insert("pdf_version".to_string(), MetadataValue::Text(version));
                         }
+                        return Ok(ExtractionResult {
+                            mime_type: mime_type.to_string(),
+                            content: Content::Text(extracted),
+                            metadata,
+                            detection_confidence: 1.0,
+                        });
                     }
                     // Don't hand the caller garbage — surface as a hard
                     // error with a hint at the most likely cause.
@@ -591,7 +589,7 @@ fn extract_text(doc: &Document) -> Result<String> {
     let mut text = String::new();
     let pages = doc.get_pages();
 
-    for (page_num, _) in pages.iter() {
+    for page_num in pages.keys() {
         match doc.extract_text(&[*page_num]) {
             Ok(page_text) => {
                 if !text.is_empty() && !text.ends_with('\n') {
@@ -645,28 +643,28 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
             (&b"ModDate"[..], "modification_date"),
             (&b"Keywords"[..], "keywords"),
         ] {
-            if let Ok(obj) = info_dict.get(pdf_key) {
-                if let Ok(s) = obj.as_string() {
-                    metadata.insert(out_key.to_string(), MetadataValue::Text(s.to_string()));
-                }
+            if let Ok(obj) = info_dict.get(pdf_key)
+                && let Ok(s) = obj.as_string()
+            {
+                metadata.insert(out_key.to_string(), MetadataValue::Text(s.to_string()));
             }
         }
     }
 
     // Catalog-level fields: page_layout, page_mode, AcroForm, Names/EmbeddedFiles
     if let Some(catalog) = resolve_catalog(doc) {
-        if let Ok(page_layout) = catalog.get(b"PageLayout") {
-            if let Ok(s) = page_layout.as_name_str() {
-                metadata.insert(
-                    "page_layout".to_string(),
-                    MetadataValue::Text(s.to_string()),
-                );
-            }
+        if let Ok(page_layout) = catalog.get(b"PageLayout")
+            && let Ok(s) = page_layout.as_name_str()
+        {
+            metadata.insert(
+                "page_layout".to_string(),
+                MetadataValue::Text(s.to_string()),
+            );
         }
-        if let Ok(page_mode) = catalog.get(b"PageMode") {
-            if let Ok(s) = page_mode.as_name_str() {
-                metadata.insert("page_mode".to_string(), MetadataValue::Text(s.to_string()));
-            }
+        if let Ok(page_mode) = catalog.get(b"PageMode")
+            && let Ok(s) = page_mode.as_name_str()
+        {
+            metadata.insert("page_mode".to_string(), MetadataValue::Text(s.to_string()));
         }
 
         // AcroForm /Fields count (top-level form field array length)
@@ -845,20 +843,18 @@ fn maybe_ocr_pdf_images(_doc: &Document) -> (Option<String>, Option<Vec<(String,
         let mut confidences: Vec<f32> = Vec::new();
 
         for (i, (bytes, _hint)) in images.iter().enumerate() {
-            match crate::ocr::run_ocr(bytes) {
-                crate::ocr::OcrAttempt::Recognized {
-                    text: t,
-                    mean_confidence,
-                } => {
-                    if !text.is_empty() {
-                        text.push_str("\n\n");
-                    }
-                    text.push_str(&format!("[image {} of {}]\n", i + 1, total));
-                    text.push_str(&t);
-                    recognized_count += 1;
-                    confidences.push(mean_confidence);
+            if let crate::ocr::OcrAttempt::Recognized {
+                text: t,
+                mean_confidence,
+            } = crate::ocr::run_ocr(bytes)
+            {
+                if !text.is_empty() {
+                    text.push_str("\n\n");
                 }
-                _ => {}
+                text.push_str(&format!("[image {} of {}]\n", i + 1, total));
+                text.push_str(&t);
+                recognized_count += 1;
+                confidences.push(mean_confidence);
             }
         }
 

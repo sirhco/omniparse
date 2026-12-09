@@ -81,10 +81,7 @@ fn list() -> i32 {
             return 1;
         }
     };
-    println!(
-        "{:<25} {:>10}  {:<64}  {}",
-        "NAME", "SIZE", "SHA256", "STATUS"
-    );
+    println!("{:<25} {:>10}  {:<64}  STATUS", "NAME", "SIZE", "SHA256");
     let mut all_ok = true;
     for s in &statuses {
         let size = s.size.map(format_size).unwrap_or_else(|| "-".to_string());

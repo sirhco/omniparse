@@ -230,7 +230,7 @@ fn test_batch_processing_multiple_files() {
 
 #[test]
 fn test_batch_processing_mixed_formats() {
-    let files = vec![
+    let files = [
         "test_data/text/sample.txt",
         "test_data/document/sample.docx",
         "test_data/archive/sample.tar",
@@ -311,7 +311,7 @@ fn test_batch_processing_continue_on_error() {
 
     // Should have at least 1 successful result despite errors
     assert!(
-        results.len() >= 1,
+        !results.is_empty(),
         "Expected at least 1 successful extraction, got {}",
         results.len()
     );

@@ -103,11 +103,11 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
 
                         // Extract slide name from draw:name attribute
                         for attr in e.attributes() {
-                            if let Ok(attr) = attr {
-                                if attr.key.local_name().as_ref() == b"name" {
-                                    slide_name = String::from_utf8_lossy(&attr.value).to_string();
-                                    break;
-                                }
+                            if let Ok(attr) = attr
+                                && attr.key.local_name().as_ref() == b"name"
+                            {
+                                slide_name = String::from_utf8_lossy(&attr.value).to_string();
+                                break;
                             }
                         }
                     }
@@ -150,7 +150,7 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                             all_text.push_str("\n\n");
                         }
                         all_text.push_str(&format!("--- Slide {} ---\n", slide_count));
-                        all_text.push_str(&current_slide_text.trim());
+                        all_text.push_str(current_slide_text.trim());
 
                         slide_name.clear();
                     }

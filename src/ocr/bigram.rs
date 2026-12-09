@@ -143,7 +143,7 @@ fn recognition_score(distance: f32) -> f32 {
     // Convert distance to a log-probability-ish quantity. Smaller distance
     // = higher score. Scale chosen so typical classification distances
     // produce scores in ~[-2, 0].
-    -(distance as f32)
+    -distance
 }
 
 /// English character bigram counts (approximate, per million bigrams from

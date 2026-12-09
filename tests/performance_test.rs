@@ -58,7 +58,7 @@ fn test_memory_usage_with_large_file() {
     match extraction.content {
         omniparse::Content::Text(text) => {
             println!("Extracted text length: {} bytes", text.len());
-            assert!(text.len() > 0, "No content extracted");
+            assert!(!text.is_empty(), "No content extracted");
         }
         _ => panic!("Expected text content"),
     }

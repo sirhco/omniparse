@@ -13,11 +13,11 @@ impl HtmlParser {
     fn extract_text(document: &Html) -> String {
         let mut text_parts = Vec::with_capacity(64);
 
-        if let Ok(body_selector) = Selector::parse("body") {
-            if let Some(body) = document.select(&body_selector).next() {
-                Self::extract_text_from_element(body, &mut text_parts);
-                return text_parts.join("\n");
-            }
+        if let Ok(body_selector) = Selector::parse("body")
+            && let Some(body) = document.select(&body_selector).next()
+        {
+            Self::extract_text_from_element(body, &mut text_parts);
+            return text_parts.join("\n");
         }
 
         // Fallback: no <body> or selector parse failed — walk the root.
@@ -66,12 +66,12 @@ impl HtmlParser {
         let mut metadata = Metadata::new();
 
         // Extract title
-        if let Ok(title_selector) = Selector::parse("title") {
-            if let Some(title_element) = document.select(&title_selector).next() {
-                let title = title_element.text().collect::<String>().trim().to_string();
-                if !title.is_empty() {
-                    metadata.insert("title".to_string(), MetadataValue::Text(title));
-                }
+        if let Ok(title_selector) = Selector::parse("title")
+            && let Some(title_element) = document.select(&title_selector).next()
+        {
+            let title = title_element.text().collect::<String>().trim().to_string();
+            if !title.is_empty() {
+                metadata.insert("title".to_string(), MetadataValue::Text(title));
             }
         }
 
@@ -126,21 +126,20 @@ impl HtmlParser {
                 }
 
                 // OpenGraph uses property=
-                if let Some(property) = element.attr("property") {
-                    if property.to_ascii_lowercase().starts_with("og:") {
-                        if let Some(content) = element.attr("content") {
-                            let key = property.to_ascii_lowercase().replace(':', "_");
-                            metadata.insert(key, MetadataValue::Text(content.to_string()));
-                        }
-                    }
+                if let Some(property) = element.attr("property")
+                    && property.to_ascii_lowercase().starts_with("og:")
+                    && let Some(content) = element.attr("content")
+                {
+                    let key = property.to_ascii_lowercase().replace(':', "_");
+                    metadata.insert(key, MetadataValue::Text(content.to_string()));
                 }
 
                 // http-equiv (e.g. content-language)
-                if let Some(http_equiv) = element.attr("http-equiv") {
-                    if let Some(content) = element.attr("content") {
-                        let key = format!("http_equiv_{}", http_equiv.to_ascii_lowercase());
-                        metadata.insert(key, MetadataValue::Text(content.to_string()));
-                    }
+                if let Some(http_equiv) = element.attr("http-equiv")
+                    && let Some(content) = element.attr("content")
+                {
+                    let key = format!("http_equiv_{}", http_equiv.to_ascii_lowercase());
+                    metadata.insert(key, MetadataValue::Text(content.to_string()));
                 }
 
                 // Direct charset attribute (HTML5)
@@ -154,15 +153,14 @@ impl HtmlParser {
         }
 
         // Canonical URL
-        if let Ok(link_selector) = Selector::parse("link[rel=\"canonical\"]") {
-            if let Some(link) = document.select(&link_selector).next() {
-                if let Some(href) = link.value().attr("href") {
-                    metadata.insert(
-                        "canonical_url".to_string(),
-                        MetadataValue::Text(href.to_string()),
-                    );
-                }
-            }
+        if let Ok(link_selector) = Selector::parse("link[rel=\"canonical\"]")
+            && let Some(link) = document.select(&link_selector).next()
+            && let Some(href) = link.value().attr("href")
+        {
+            metadata.insert(
+                "canonical_url".to_string(),
+                MetadataValue::Text(href.to_string()),
+            );
         }
 
         // Heading hierarchy counts
@@ -180,15 +178,14 @@ impl HtmlParser {
         }
 
         // Extract language from html tag
-        if let Ok(html_selector) = Selector::parse("html") {
-            if let Some(html_element) = document.select(&html_selector).next() {
-                if let Some(lang) = html_element.value().attr("lang") {
-                    metadata.insert(
-                        "language".to_string(),
-                        MetadataValue::Text(lang.to_string()),
-                    );
-                }
-            }
+        if let Ok(html_selector) = Selector::parse("html")
+            && let Some(html_element) = document.select(&html_selector).next()
+            && let Some(lang) = html_element.value().attr("lang")
+        {
+            metadata.insert(
+                "language".to_string(),
+                MetadataValue::Text(lang.to_string()),
+            );
         }
 
         metadata
@@ -356,11 +353,11 @@ mod tests {
         let result = parser.parse(html.as_bytes(), "text/html");
         assert!(result.is_ok());
 
-        if let Ok(extraction) = result {
-            if let Content::Text(text) = extraction.content {
-                assert!(text.contains("Content here"));
-                assert!(text.contains("Missing closing tags"));
-            }
+        if let Ok(extraction) = result
+            && let Content::Text(text) = extraction.content
+        {
+            assert!(text.contains("Content here"));
+            assert!(text.contains("Missing closing tags"));
         }
     }
 

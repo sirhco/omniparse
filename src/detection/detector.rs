@@ -92,26 +92,28 @@ impl TypeDetector {
     pub fn detect_from_bytes(&self, data: &[u8]) -> DetectionResult {
         // Check for OpenXML formats first (XLSX, PPTX, DOCX, etc.)
         // This needs to be done before generic ZIP detection
-        if data.len() >= 4 && &data[0..4] == b"PK\x03\x04" {
-            if let Some(mime_type) = detect_openxml_type(data) {
-                return DetectionResult {
-                    mime_type,
-                    confidence: 0.95,
-                    detected_by: DetectionMethod::MagicBytes,
-                };
-            }
+        if data.len() >= 4
+            && &data[0..4] == b"PK\x03\x04"
+            && let Some(mime_type) = detect_openxml_type(data)
+        {
+            return DetectionResult {
+                mime_type,
+                confidence: 0.95,
+                detected_by: DetectionMethod::MagicBytes,
+            };
         }
 
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
-        if data.len() >= 8 && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
-            if let Some((mime_type, confidence)) = detect_ole2_type(data) {
-                return DetectionResult {
-                    mime_type,
-                    confidence,
-                    detected_by: DetectionMethod::MagicBytes,
-                };
-            }
+        if data.len() >= 8
+            && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+            && let Some((mime_type, confidence)) = detect_ole2_type(data)
+        {
+            return DetectionResult {
+                mime_type,
+                confidence,
+                detected_by: DetectionMethod::MagicBytes,
+            };
         }
 
         // Try magic bytes
@@ -165,14 +167,15 @@ impl TypeDetector {
 
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
-        if buffer.len() >= 8 && &buffer[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
-            if let Some((mime_type, confidence)) = detect_ole2_type(&buffer) {
-                return Ok(DetectionResult {
-                    mime_type,
-                    confidence,
-                    detected_by: DetectionMethod::MagicBytes,
-                });
-            }
+        if buffer.len() >= 8
+            && &buffer[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+            && let Some((mime_type, confidence)) = detect_ole2_type(&buffer)
+        {
+            return Ok(DetectionResult {
+                mime_type,
+                confidence,
+                detected_by: DetectionMethod::MagicBytes,
+            });
         }
 
         // Try magic bytes
@@ -471,26 +474,28 @@ impl Detector for TypeDetector {
     fn detect(&self, data: &[u8], filename: Option<&str>) -> DetectionResult {
         // Check for OpenXML formats first (XLSX, PPTX, DOCX, etc.)
         // This needs to be done before generic ZIP detection
-        if data.len() >= 4 && &data[0..4] == b"PK\x03\x04" {
-            if let Some(mime_type) = detect_openxml_type(data) {
-                return DetectionResult {
-                    mime_type,
-                    confidence: 0.95,
-                    detected_by: DetectionMethod::MagicBytes,
-                };
-            }
+        if data.len() >= 4
+            && &data[0..4] == b"PK\x03\x04"
+            && let Some(mime_type) = detect_openxml_type(data)
+        {
+            return DetectionResult {
+                mime_type,
+                confidence: 0.95,
+                detected_by: DetectionMethod::MagicBytes,
+            };
         }
 
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
-        if data.len() >= 8 && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
-            if let Some((mime_type, confidence)) = detect_ole2_type(data) {
-                return DetectionResult {
-                    mime_type,
-                    confidence,
-                    detected_by: DetectionMethod::MagicBytes,
-                };
-            }
+        if data.len() >= 8
+            && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+            && let Some((mime_type, confidence)) = detect_ole2_type(data)
+        {
+            return DetectionResult {
+                mime_type,
+                confidence,
+                detected_by: DetectionMethod::MagicBytes,
+            };
         }
 
         // Try magic bytes

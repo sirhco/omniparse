@@ -21,7 +21,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", "=".repeat(60));
 
     // List of files to process asynchronously
-    let files = vec![
+    let files = [
         "test_data/text/sample.txt",
         "test_data/text/sample.json",
         "test_data/document/sample.pdf",

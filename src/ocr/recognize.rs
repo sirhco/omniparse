@@ -194,7 +194,7 @@ impl Recognizer for FeatureRecognizer {
                 })
                 .or_insert(*d);
         }
-        let mut alternatives: Vec<(char, f32)> = seen.into_iter().map(|(c, d)| (c, d)).collect();
+        let mut alternatives: Vec<(char, f32)> = seen.into_iter().collect();
         alternatives.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
 
         Ok(RecognizedLine {

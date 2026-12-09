@@ -78,12 +78,12 @@ impl PostProcessor for SymspellCorrector {
                 if let Some(best) = suggestions.first() {
                     // Preserve the original case on the first character.
                     let mut corrected = best.term.clone();
-                    if let Some(first) = word.chars().next() {
-                        if first.is_uppercase() {
-                            let mut chars = corrected.chars();
-                            if let Some(c) = chars.next() {
-                                corrected = c.to_uppercase().collect::<String>() + chars.as_str();
-                            }
+                    if let Some(first) = word.chars().next()
+                        && first.is_uppercase()
+                    {
+                        let mut chars = corrected.chars();
+                        if let Some(c) = chars.next() {
+                            corrected = c.to_uppercase().collect::<String>() + chars.as_str();
                         }
                     }
                     format!("{corrected}{trailing}")

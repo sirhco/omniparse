@@ -2,9 +2,8 @@
 //!
 //! This version uses calamine to write the files to ensure compatibility
 
-use calamine::{DataType, Xlsx};
 use std::fs::File;
-use std::io::{Cursor, Write};
+use std::io::Write;
 use zip::CompressionMethod;
 use zip::write::{FileOptions, ZipWriter};
 

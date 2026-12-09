@@ -168,10 +168,11 @@ fn extract_notes_text(archive: &mut ZipArchive<Cursor<&[u8]>>, notes_path: &str)
                 let name = e.name();
                 if name.local_name().as_ref() == b"t" {
                     in_text_element = false;
-                } else if name.local_name().as_ref() == b"p" {
-                    if !text.is_empty() && !text.ends_with('\n') {
-                        text.push('\n');
-                    }
+                } else if name.local_name().as_ref() == b"p"
+                    && !text.is_empty()
+                    && !text.ends_with('\n')
+                {
+                    text.push('\n');
                 }
             }
             Ok(Event::Eof) => break,

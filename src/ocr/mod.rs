@@ -684,25 +684,25 @@ fn build_engine_from_env() -> std::result::Result<OcrEngine, OcrError> {
     {
         pre_cfg.clahe = true;
     }
-    if let Ok(v) = std::env::var("OMNIPARSE_OCR_TOPHAT") {
-        if let Ok(r) = v.parse::<u32>() {
-            pre_cfg.tophat_radius = r;
-        }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_TOPHAT")
+        && let Ok(r) = v.parse::<u32>()
+    {
+        pre_cfg.tophat_radius = r;
     }
-    if let Ok(v) = std::env::var("OMNIPARSE_OCR_DESPECKLE") {
-        if let Ok(r) = v.parse::<u32>() {
-            pre_cfg.despeckle_radius = r;
-        }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_DESPECKLE")
+        && let Ok(r) = v.parse::<u32>()
+    {
+        pre_cfg.despeckle_radius = r;
     }
-    if let Ok(v) = std::env::var("OMNIPARSE_OCR_BILATERAL") {
-        if let Ok(r) = v.parse::<u32>() {
-            pre_cfg.bilateral_radius = r;
-        }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_BILATERAL")
+        && let Ok(r) = v.parse::<u32>()
+    {
+        pre_cfg.bilateral_radius = r;
     }
-    if let Ok(v) = std::env::var("OMNIPARSE_OCR_UNSHARP") {
-        if let Ok(amt) = v.parse::<f32>() {
-            pre_cfg.unsharp_amount = amt;
-        }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_UNSHARP")
+        && let Ok(amt) = v.parse::<f32>()
+    {
+        pre_cfg.unsharp_amount = amt;
     }
     builder = builder.preprocessor(preprocess::ImageprocPreprocessor::with_config(pre_cfg));
 
@@ -814,10 +814,10 @@ pub fn run_ocr(bytes: &[u8]) -> OcrAttempt {
 
     let cache = cache::shared_cache();
     let cache_key = cache.as_ref().map(|_| cache::OcrCache::key(bytes));
-    if let (Some(c), Some(key)) = (cache, cache_key) {
-        if let Some(snap) = c.get(&key) {
-            return cache::snapshot_to_attempt(&snap);
-        }
+    if let (Some(c), Some(key)) = (cache, cache_key)
+        && let Some(snap) = c.get(&key)
+    {
+        return cache::snapshot_to_attempt(&snap);
     }
 
     // ML path: route through ocrs + rten when opted in.

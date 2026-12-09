@@ -38,10 +38,10 @@ impl RtfParser {
                 }
                 '}' => {
                     // Check if we're exiting a skip group
-                    if let Some(&depth) = skip_depth.last() {
-                        if depth == brace_depth {
-                            skip_depth.pop();
-                        }
+                    if let Some(&depth) = skip_depth.last()
+                        && depth == brace_depth
+                    {
+                        skip_depth.pop();
                     }
 
                     if brace_depth > 0 {
@@ -119,11 +119,11 @@ impl RtfParser {
                         }
                     }
                 }
-                _ if !in_control_word && skip_depth.is_empty() && brace_depth > 0 => {
+                _ if !in_control_word && skip_depth.is_empty() && brace_depth > 0
                     // Regular text character
-                    if ch != '\r' && ch != '\n' {
-                        result.push(ch);
-                    }
+                    && ch != '\r' && ch != '\n' =>
+                {
+                    result.push(ch);
                 }
                 _ => {}
             }
@@ -153,13 +153,13 @@ impl RtfParser {
         // Extract RTF version
         if let Some(version_pos) = rtf.find(r"{\rtf") {
             let version_str = &rtf[version_pos + 5..];
-            if let Some(first_char) = version_str.chars().next() {
-                if first_char.is_numeric() {
-                    metadata.insert(
-                        "rtf_version".to_string(),
-                        MetadataValue::Text(first_char.to_string()),
-                    );
-                }
+            if let Some(first_char) = version_str.chars().next()
+                && first_char.is_numeric()
+            {
+                metadata.insert(
+                    "rtf_version".to_string(),
+                    MetadataValue::Text(first_char.to_string()),
+                );
             }
         }
 
@@ -266,30 +266,30 @@ impl RtfParser {
         // Extract year
         if let Some(yr_pos) = creatim_section.find(r"\yr") {
             let yr_str = &creatim_section[yr_pos + 3..];
-            if let Some(num_end) = yr_str.find(|c: char| !c.is_numeric()) {
-                if let Ok(y) = yr_str[..num_end].parse::<i32>() {
-                    year = Some(y);
-                }
+            if let Some(num_end) = yr_str.find(|c: char| !c.is_numeric())
+                && let Ok(y) = yr_str[..num_end].parse::<i32>()
+            {
+                year = Some(y);
             }
         }
 
         // Extract month
         if let Some(mo_pos) = creatim_section.find(r"\mo") {
             let mo_str = &creatim_section[mo_pos + 3..];
-            if let Some(num_end) = mo_str.find(|c: char| !c.is_numeric()) {
-                if let Ok(m) = mo_str[..num_end].parse::<u32>() {
-                    month = Some(m);
-                }
+            if let Some(num_end) = mo_str.find(|c: char| !c.is_numeric())
+                && let Ok(m) = mo_str[..num_end].parse::<u32>()
+            {
+                month = Some(m);
             }
         }
 
         // Extract day
         if let Some(dy_pos) = creatim_section.find(r"\dy") {
             let dy_str = &creatim_section[dy_pos + 3..];
-            if let Some(num_end) = dy_str.find(|c: char| !c.is_numeric()) {
-                if let Ok(d) = dy_str[..num_end].parse::<u32>() {
-                    day = Some(d);
-                }
+            if let Some(num_end) = dy_str.find(|c: char| !c.is_numeric())
+                && let Ok(d) = dy_str[..num_end].parse::<u32>()
+            {
+                day = Some(d);
             }
         }
 
