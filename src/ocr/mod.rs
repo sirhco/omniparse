@@ -839,7 +839,7 @@ pub fn run_ocr(bytes: &[u8]) -> OcrAttempt {
         };
         let engine = match try_shared_engine() {
             Ok(engine) => engine,
-            Err(e) => return OcrAttempt::Error(format!("engine config: {e}")),
+            Err(e) => return OcrAttempt::Error(e.to_string()),
         };
         let out = match engine.recognize(img) {
             Ok(o) => o,

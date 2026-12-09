@@ -197,8 +197,10 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
 }
 
 /// Turn Word's in-band control characters into plain text: paragraph and
-/// line marks become `\n`, cell marks `\t`; field codes are dropped and field
-/// results kept; other C0 controls are removed.
+/// line marks become `\n`, cell marks `\t` and a row-end mark (the 0x07
+/// directly after a cell mark) `\n`; a non-breaking hyphen (0x1E) becomes
+/// `-`; field codes are dropped and field results kept; other C0 controls,
+/// including the optional hyphen (0x1F), are removed.
 fn clean_word_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     // One entry per open field: true while in its code (hidden), false once
@@ -207,6 +209,8 @@ fn clean_word_text(raw: &str) -> String {
     // How many entries of `fields` are `true`: text is hidden while any open
     // field is still in its code. A counter keeps this O(1) per character.
     let mut hidden: usize = 0;
+    // True right after a cell mark (0x07): a second 0x07 is the row-end mark.
+    let mut after_cell_mark = false;
     for c in raw.chars() {
         match c {
             '\u{13}' => {
@@ -234,9 +238,25 @@ fn clean_word_text(raw: &str) -> String {
         if hidden > 0 {
             continue;
         }
+        if c == '\u{07}' {
+            if after_cell_mark {
+                // Second 0x07 in a row: the row-end mark. End the line in
+                // place of the tab the preceding cell mark emitted.
+                if out.ends_with('\t') {
+                    out.pop();
+                }
+                out.push('\n');
+                after_cell_mark = false;
+            } else {
+                out.push('\t');
+                after_cell_mark = true;
+            }
+            continue;
+        }
+        after_cell_mark = false;
         match c {
             '\r' | '\u{0B}' | '\u{0C}' => out.push('\n'),
-            '\u{07}' => out.push('\t'),
+            '\u{1E}' => out.push('-'),
             '\n' | '\t' => out.push(c),
             c if c < '\u{20}' => {}
             c => out.push(c),
@@ -646,6 +666,22 @@ mod tests {
         assert_eq!(
             clean_word_text("one\u{0B}two\u{0C}three"),
             "one\ntwo\nthree"
+        );
+    }
+
+    #[test]
+    fn clean_word_text_maps_hyphens() {
+        // 0x1E non-breaking hyphen is a real hyphen; 0x1F optional hyphen is dropped.
+        assert_eq!(clean_word_text("555\u{1E}1234"), "555-1234");
+        assert_eq!(clean_word_text("op\u{1F}tional"), "optional");
+    }
+
+    #[test]
+    fn clean_word_text_ends_table_rows_with_newline() {
+        // Cell mark (0x07) then row mark (a second 0x07) ends the row.
+        assert_eq!(
+            clean_word_text("a\u{07}b\u{07}\u{07}c\u{07}d\u{07}\u{07}"),
+            "a\tb\nc\td"
         );
     }
 

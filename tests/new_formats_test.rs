@@ -2,7 +2,23 @@
 //! EPUB, MP3). Each test is feature-gated so users can disable individual
 //! parsers without breaking the suite.
 
-use omniparse::{Content, MetadataValue, extract_from_bytes};
+#[cfg(any(feature = "markdown", feature = "svg"))]
+use omniparse::Content;
+#[cfg(any(
+    feature = "markdown",
+    feature = "svg",
+    feature = "webp",
+    feature = "epub"
+))]
+use omniparse::MetadataValue;
+#[cfg(any(
+    feature = "markdown",
+    feature = "svg",
+    feature = "webp",
+    feature = "epub",
+    feature = "mp3"
+))]
+use omniparse::extract_from_bytes;
 
 #[cfg(feature = "markdown")]
 #[test]
