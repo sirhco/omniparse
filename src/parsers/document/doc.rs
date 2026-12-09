@@ -161,6 +161,17 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
     }
     let n = (lcb - 4) / 12;
     let mut text = String::new();
+    // Real documents' pieces don't overlap, so the source bytes they claim
+    // can't exceed the stream. Bounding this stops overlapping pieces from
+    // amplifying a small file into a huge string.
+    let mut consumed: usize = 0;
+    let mut claim = |bytes: usize| {
+        consumed = consumed.checked_add(bytes).ok_or_else(bad)?;
+        if consumed > word.len() {
+            return Err(fallback("piece table larger than WordDocument stream"));
+        }
+        Ok(())
+    };
     for k in 0..n {
         let cp_start = ole::read_u32(plc, k * 4).ok_or_else(bad)?;
         let cp_end = ole::read_u32(plc, (k + 1) * 4).ok_or_else(bad)?;
@@ -170,14 +181,15 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
         if fc_raw & 0x4000_0000 != 0 {
             // Compressed: 8-bit cp1252 at fc / 2.
             let start = fc / 2;
+            claim(len)?;
             let bytes = word
                 .get(start..start.checked_add(len).ok_or_else(bad)?)
                 .ok_or_else(bad)?;
             text.push_str(&ole::decode_cp1252(bytes));
         } else {
-            let end = fc
-                .checked_add(len.checked_mul(2).ok_or_else(bad)?)
-                .ok_or_else(bad)?;
+            let byte_len = len.checked_mul(2).ok_or_else(bad)?;
+            claim(byte_len)?;
+            let end = fc.checked_add(byte_len).ok_or_else(bad)?;
             text.push_str(&ole::decode_utf16le(word.get(fc..end).ok_or_else(bad)?));
         }
     }
@@ -192,25 +204,34 @@ fn clean_word_text(raw: &str) -> String {
     // One entry per open field: true while in its code (hidden), false once
     // its separator (0x14) has been seen and its result is showing.
     let mut fields: Vec<bool> = Vec::new();
+    // How many entries of `fields` are `true`: text is hidden while any open
+    // field is still in its code. A counter keeps this O(1) per character.
+    let mut hidden: usize = 0;
     for c in raw.chars() {
         match c {
             '\u{13}' => {
                 fields.push(true);
+                hidden += 1;
                 continue;
             }
             '\u{14}' => {
-                if let Some(in_code) = fields.last_mut() {
+                if let Some(in_code) = fields.last_mut()
+                    && *in_code
+                {
                     *in_code = false;
+                    hidden -= 1;
                 }
                 continue;
             }
             '\u{15}' => {
-                fields.pop();
+                if fields.pop() == Some(true) {
+                    hidden -= 1;
+                }
                 continue;
             }
             _ => {}
         }
-        if fields.iter().any(|&in_code| in_code) {
+        if hidden > 0 {
             continue;
         }
         match c {
@@ -671,5 +692,36 @@ mod tests {
             Some("byte_scan")
         );
         assert!(r.metadata.get("parser_note").is_some());
+    }
+
+    #[test]
+    fn overlapping_pieces_exceeding_word_stream_fall_back() {
+        let body = b"Repeated piece text\r".to_vec();
+        // 200 pieces all pointing at the same 20 bytes: 4000 source bytes
+        // claimed from a 1044-byte WordDocument stream.
+        let pieces: Vec<(u32, u32)> = (0..200)
+            .map(|_| (body.len() as u32, (1024u32 * 2) | 0x4000_0000))
+            .collect();
+        let table = clx(&pieces);
+        let word = word_stream(
+            FLAG_TABLE_1,
+            NFIB_WORD97,
+            table.len() as u32,
+            &[(1024, body)],
+        );
+        assert!(pieces.len() * 20 > word.len());
+        let data = build_container(&[("WordDocument", &word), ("1Table", &table)]);
+        let r = DocParser.parse(&data, "application/msword").unwrap();
+        assert_eq!(
+            meta_text(&r, "legacy_parse_strategy").as_deref(),
+            Some("byte_scan")
+        );
+    }
+
+    #[test]
+    fn clean_word_text_handles_deep_unclosed_field_stack() {
+        let mut raw = "\u{13}\u{14}".repeat(200_000);
+        raw.push_str(&"x".repeat(200_000));
+        assert_eq!(clean_word_text(&raw), "x".repeat(200_000));
     }
 }
