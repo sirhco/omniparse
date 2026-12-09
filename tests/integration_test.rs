@@ -289,7 +289,7 @@ fn test_batch_processing_with_errors() {
 #[test]
 fn test_batch_processing_continue_on_error() {
     // Simulate batch processing that continues even when individual files fail
-    let files = vec![
+    let files = [
         "test_data/text/sample.txt",
         "nonexistent_file.txt", // This will cause IO error
         "test_data/text/sample.json",

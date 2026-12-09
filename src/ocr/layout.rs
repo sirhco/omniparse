@@ -97,7 +97,7 @@ pub fn iou(a: &TextRegion, b: &TextRegion) -> f32 {
 /// n ≈ 500 typical region counts.
 pub fn nms_regions(regions: Vec<TextRegion>, iou_threshold: f32) -> Vec<TextRegion> {
     let mut sorted = regions;
-    sorted.sort_by(|a, b| b.area().cmp(&a.area()));
+    sorted.sort_by_key(|r| std::cmp::Reverse(r.area()));
     let mut kept: Vec<TextRegion> = Vec::with_capacity(sorted.len());
     for r in sorted {
         if kept.iter().any(|k| iou(k, &r) > iou_threshold) {
@@ -170,11 +170,10 @@ pub fn filter_by_neighbor_density(
         let a_cy = a.y as f32 + a.height as f32 * 0.5;
         let a_h = a.height.max(1) as f32;
         let mut neighbors = 0usize;
-        for j in 0..n {
+        for (j, b) in regions.iter().enumerate() {
             if i == j {
                 continue;
             }
-            let b = &regions[j];
             let b_cy = b.y as f32 + b.height as f32 * 0.5;
             if (b_cy - a_cy).abs() > y_tolerance * a_h {
                 continue;

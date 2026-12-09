@@ -732,33 +732,25 @@ fn parse_cloud_trace(value: &str) -> trace_local::CloudTrace {
 /// `--no-allow-unauthenticated`, the LB already validated the caller's
 /// identity token; we trust the request and skip the bearer check unless
 /// the operator explicitly set `OMNIPARSE_AUTH_TOKEN`.
-async fn app_auth(
-    State(state): State<AppState>,
-    req: Request<Body>,
-    next: Next,
-) -> Result<Response, Response> {
+async fn app_auth(State(state): State<AppState>, req: Request<Body>, next: Next) -> Response {
     let token = match &state.cfg.auth_token {
         Some(t) => t,
-        None => return Ok(next.run(req).await),
+        None => return next.run(req).await,
     };
     if state.cfg.on_cloud_run {
         // IAM already vetted the caller; the bearer is for non-Google use.
-        return Ok(next.run(req).await);
+        return next.run(req).await;
     }
     if check_bearer(req.headers(), token) {
-        Ok(next.run(req).await)
+        next.run(req).await
     } else {
-        Err((StatusCode::UNAUTHORIZED, "unauthorized").into_response())
+        (StatusCode::UNAUTHORIZED, "unauthorized").into_response()
     }
 }
 
-async fn admin_auth(
-    State(state): State<AppState>,
-    req: Request<Body>,
-    next: Next,
-) -> Result<Response, Response> {
+async fn admin_auth(State(state): State<AppState>, req: Request<Body>, next: Next) -> Response {
     let Some(expected) = state.cfg.admin_token.as_deref() else {
-        return Err((StatusCode::NOT_FOUND, "admin disabled").into_response());
+        return (StatusCode::NOT_FOUND, "admin disabled").into_response();
     };
     let header = req
         .headers()
@@ -766,9 +758,9 @@ async fn admin_auth(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     if header.as_bytes().ct_eq(expected.as_bytes()).into() {
-        Ok(next.run(req).await)
+        next.run(req).await
     } else {
-        Err((StatusCode::UNAUTHORIZED, "unauthorized").into_response())
+        (StatusCode::UNAUTHORIZED, "unauthorized").into_response()
     }
 }
 
@@ -825,6 +817,8 @@ async fn metrics_handler() -> Response {
 }
 
 async fn debug_info_handler() -> Json<serde_json::Value> {
+    // `info` is only mutated by the `ocr-ml` block below.
+    #[cfg_attr(not(feature = "ocr-ml"), allow(unused_mut))]
     let mut info = serde_json::json!({
         "service": env::var("K_SERVICE").unwrap_or_else(|_| "omniparse-web".into()),
         "revision": env::var("K_REVISION").unwrap_or_else(|_| "local".into()),

@@ -741,6 +741,7 @@ fn dereference<'a>(doc: &'a Document, obj: &'a lopdf::Object) -> Option<&'a lopd
 /// streams whose filters we can pass straight to a container-aware decoder
 /// (primarily `DCTDecode` = JPEG). Returns `(image_bytes, mime_type_hint)`
 /// tuples.
+#[cfg(feature = "ocr")]
 fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
     let mut out = Vec::new();
     let mut seen_ids: std::collections::HashSet<lopdf::ObjectId> = std::collections::HashSet::new();

@@ -66,8 +66,6 @@ impl Parser for OdsParser {
 /// Information about a table in the spreadsheet
 struct TableInfo {
     name: String,
-    row_count: usize,
-    column_count: usize,
 }
 
 /// Extract tables from content.xml
@@ -102,7 +100,6 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
     let mut current_table_name = String::new();
     let mut current_row = Vec::new();
     let mut all_rows = Vec::new();
-    let mut max_columns = 0;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -179,7 +176,6 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                     b"table-row" => {
                         in_row = false;
                         if !current_row.is_empty() {
-                            max_columns = max_columns.max(current_row.len());
                             all_rows.push(current_row.clone());
                         }
                     }
@@ -200,13 +196,10 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                         // Save table info
                         table_info.push(TableInfo {
                             name: current_table_name.clone(),
-                            row_count: all_rows.len(),
-                            column_count: max_columns,
                         });
 
                         // Reset for next table
                         all_rows.clear();
-                        max_columns = 0;
                         current_table_name.clear();
                     }
                     _ => {}

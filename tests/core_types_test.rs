@@ -273,7 +273,7 @@ mod metadata_value_tests {
 
     #[test]
     fn test_metadata_value_float() {
-        let value = MetadataValue::Float(3.14);
+        let value = MetadataValue::Float(2.5);
         assert!(matches!(value, MetadataValue::Float(_)));
     }
 

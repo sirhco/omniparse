@@ -352,12 +352,12 @@ fn hu_moments(img: &GrayImage) -> [f32; 7] {
             if is_ink(img.get_pixel(x, y)[0]) {
                 let dx = x as f64 - cx;
                 let dy = y as f64 - cy;
-                for p in 0..4 {
-                    for q in 0..4 {
+                for (p, row) in mu.iter_mut().enumerate() {
+                    for (q, m) in row.iter_mut().enumerate() {
                         if p + q > 3 {
                             continue;
                         }
-                        mu[p][q] += dx.powi(p as i32) * dy.powi(q as i32);
+                        *m += dx.powi(p as i32) * dy.powi(q as i32);
                     }
                 }
             }

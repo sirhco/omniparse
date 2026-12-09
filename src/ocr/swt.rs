@@ -264,6 +264,9 @@ fn run_pass(img: &GrayImage, cfg: &SwtConfig, invert: bool) -> Vec<TextRegion> {
     out
 }
 
+// Ray-march inputs are the image, both gradient planes, the start point and
+// direction; bundling them into a struct would only rename them.
+#[allow(clippy::too_many_arguments)]
 fn cast_ray(
     edges: &GrayImage,
     gx: &image::ImageBuffer<Luma<i16>, Vec<i16>>,

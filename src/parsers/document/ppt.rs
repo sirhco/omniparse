@@ -88,9 +88,7 @@ fn extract_readable_text(data: &[u8]) -> String {
     let mut slide_number = 0;
     let mut last_was_slide_marker = false;
 
-    for i in 0..data.len() {
-        let byte = data[i];
-
+    for &byte in data {
         // Check if byte is printable ASCII or common whitespace
         if (32..=126).contains(&byte) || byte == b'\n' || byte == b'\r' || byte == b'\t' {
             current_word.push(byte);

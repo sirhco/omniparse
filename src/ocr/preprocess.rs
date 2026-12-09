@@ -461,7 +461,7 @@ fn box_blur(img: &GrayImage, radius: u32) -> GrayImage {
                     count += 1;
                 }
             }
-            let v = if count > 0 { (sum / count) as u8 } else { 0 };
+            let v = sum.checked_div(count).map_or(0, |q| q as u8);
             out.put_pixel(x, y, Luma([v]));
         }
     }
