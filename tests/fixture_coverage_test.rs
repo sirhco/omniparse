@@ -12,6 +12,7 @@
 //! cargo run --example create_test_fixtures       # xlsx, pptx, encrypted/corrupted xlsx
 //! cargo run --example create_phase3_fixtures     # ods, odp
 //! cargo run --example create_coverage_fixtures   # html, css, rtf, md, svg, webp, mp3
+//! scripts/make_legacy_fixtures.sh                # doc, ppt, xls (needs LibreOffice)
 //! ```
 
 use omniparse::core::{Content, ExtractionResult, MetadataValue};
@@ -215,6 +216,60 @@ fn odp_fixture() {
     assert!(t.contains("Questions?"));
     assert_eq!(meta_num(&r, "slide_count"), 3);
     assert_eq!(meta_text(&r, "title"), "Test Presentation");
+}
+
+#[test]
+fn doc_fixture() {
+    let r = extract("test_data/document/sample.doc");
+    assert_eq!(r.mime_type, "application/msword");
+    let t = text(&r);
+    for expected in [
+        "First paragraph of the legacy Word fixture.",
+        "Unicode check: na\u{ef}ve caf\u{e9} \u{2014} \u{6771}\u{4eac}",
+        "project documentation",
+        "Final paragraph with plain ASCII text.",
+    ] {
+        assert!(t.contains(expected), "missing {expected:?} in {t:?}");
+    }
+    assert!(
+        !t.contains("HYPERLINK"),
+        "field code leaked into text: {t:?}"
+    );
+    assert!(
+        !t.chars()
+            .any(|c| ('\u{0}'..='\u{8}').contains(&c) || ('\u{B}'..='\u{1F}').contains(&c)),
+        "control character in {t:?}"
+    );
+    assert_eq!(meta_text(&r, "title"), "Legacy Word Fixture");
+    assert_eq!(meta_text(&r, "legacy_parse_strategy"), "structured");
+}
+
+#[test]
+fn ppt_fixture() {
+    let r = extract("test_data/document/sample.ppt");
+    assert_eq!(r.mime_type, "application/vnd.ms-powerpoint");
+    let t = text(&r);
+    for expected in [
+        "--- Slide 1 ---",
+        "Welcome to Our Presentation",
+        "Point 3: Conclusion",
+        "--- Slide 3 ---",
+        "Questions?",
+    ] {
+        assert!(t.contains(expected), "missing {expected:?} in {t:?}");
+    }
+    assert_eq!(meta_num(&r, "slide_count"), 3);
+    assert_eq!(meta_text(&r, "legacy_parse_strategy"), "structured");
+}
+
+#[test]
+fn xls_fixture() {
+    let r = extract("test_data/document/sample.xls");
+    assert_eq!(r.mime_type, "application/vnd.ms-excel");
+    let t = text(&r);
+    assert!(t.contains("Alice,30,New York"), "{t}");
+    assert!(t.contains("Gadget,29.99"), "{t}");
+    assert_eq!(meta_num(&r, "sheet_count"), 2);
 }
 
 #[test]

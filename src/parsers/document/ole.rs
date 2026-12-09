@@ -354,4 +354,19 @@ mod tests {
         assert_eq!(read_u32(&[1, 0, 0], 0), None);
         assert_eq!(read_u32(&[], usize::MAX), None);
     }
+
+    #[test]
+    fn summary_info_from_real_doc_fixture() {
+        let data = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/test_data/document/sample.doc"
+        ))
+        .expect("run scripts/make_legacy_fixtures.sh first");
+        let mut cf = open(&data).unwrap();
+        let props = summary_info(&mut cf);
+        assert_eq!(
+            get(&props, "title"),
+            Some(&MetadataValue::Text("Legacy Word Fixture".into()))
+        );
+    }
 }

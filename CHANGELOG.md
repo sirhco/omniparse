@@ -45,6 +45,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The analyzer never decremented its brace depth. `@import url("...")`
   entries are now included in `imports`, and `@import` preludes are no
   longer counted as selectors.
+- **Legacy DOC and PPT text came from a printable-ASCII byte scan**, which
+  missed UTF-16 text (Word's usual storage) and mixed in binary noise. DOC
+  now reads the File Information Block and piece table (8-bit and UTF-16
+  pieces, field codes removed); PPT follows the live document through the
+  persist directory and reads slide text records, with output in the same
+  `--- Slide N ---` format as PPTX and an exact `slide_count`. Title,
+  subject, author and creation date come from `\x05SummaryInformation`.
+  The byte scan remains as a fallback. New metadata key
+  `legacy_parse_strategy` (`structured` / `byte_scan`); `parser_note` is now
+  only set on the `byte_scan` path. Encrypted DOCs return
+  `ParseError("File is password-protected or encrypted")`.
 
 ### Added
 - `tests/fixture_coverage_test.rs`: end-to-end `extract_from_path` tests for
@@ -65,6 +76,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ocr-ml`, which needs Rust 1.89 because of `rten` 0.24. The codebase was
   reformatted and clippy-cleaned to pass it (no functional changes;
   formatting commit listed in `.git-blame-ignore-revs`).
+- Real legacy Office fixtures (`test_data/document/sample.{doc,ppt,xls}`),
+  generated from committed sources by `scripts/make_legacy_fixtures.sh`
+  (LibreOffice), with end-to-end tests. The stub DOC/XLS/PPT writers in
+  `examples/create_phase3_fixtures.rs` were removed. New dependency: `cfb`
+  0.17 (MIT).
 
 ## [0.4.1] - 2026-06-08
 
