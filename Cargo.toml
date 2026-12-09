@@ -18,6 +18,12 @@ path = "src/lib.rs"
 name = "omniparse"
 path = "src/main.rs"
 
+# Examples that use optional dependencies must declare the feature, or
+# `cargo build --no-default-features --all-targets` fails to compile them.
+[[example]]
+name = "create_coverage_fixtures"
+required-features = ["mp3"]
+
 [dependencies]
 thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
