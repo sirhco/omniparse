@@ -89,6 +89,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `examples/create_phase3_fixtures.rs` were removed. New dependency: `cfb`
   0.17 (MIT).
 
+### Deprecated
+- `omniparse::ocr::shared_engine()`: use `omniparse::ocr::try_shared_engine()`,
+  which returns the engine's load error instead of panicking.
+
 ## [0.4.1] - 2026-06-08
 
 ### Changed

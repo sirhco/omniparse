@@ -259,15 +259,20 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 - **MIME Types**: `application/msword`
 - **Extensions**: `.doc`
 - **Features**:
-  - OLE2 structure parsing
-  - Text stream extraction
-  - Document properties extraction
+  - OLE2 container parsing
+  - Text from the File Information Block and piece table (8-bit and UTF-16 pieces)
+  - Field codes removed, only field results kept
+  - Document properties from `\x05SummaryInformation`
+  - Fallback to a printable-text byte scan if the structured read fails
 - **Metadata Extracted**:
   - `title`: Document title
   - `author`: Document author
   - `subject`: Document subject
   - `creation_date`: Creation date
-- **Note**: Legacy binary format with limited extraction capabilities compared to DOCX
+  - `legacy_parse_strategy`: `structured` or `byte_scan`
+  - `parser_note`: Explains the fallback (only on the `byte_scan` path)
+- **Error Handling**: Encrypted documents return `ParseError("File is password-protected or encrypted")`
+- **Note**: Formatting, tables and embedded objects are not reconstructed; output is plain text
 
 ### Microsoft Excel (XLSX)
 - **MIME Types**: 
@@ -323,14 +328,20 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 - **MIME Types**: `application/vnd.ms-powerpoint`
 - **Extensions**: `.ppt`
 - **Features**:
-  - OLE2 structure parsing
-  - Text extraction from PowerPoint streams
-  - Basic metadata extraction
+  - OLE2 container parsing
+  - Follows the live document through the persist directory (edits saved incrementally are honoured)
+  - Slide text in `--- Slide N ---` blocks, the same format as PPTX
+  - Document properties from `\x05SummaryInformation`
+  - Fallback to a printable-text byte scan if the structured read fails
 - **Metadata Extracted**:
-  - `slide_count`: Number of slides (if available)
+  - `slide_count`: Number of slides (exact on the `structured` path, estimated on `byte_scan`)
   - `title`: Presentation title
   - `author`: Presentation author
-- **Note**: Legacy binary format with limited extraction capabilities compared to PPTX
+  - `subject`: Presentation subject
+  - `creation_date`: Creation date
+  - `legacy_parse_strategy`: `structured` or `byte_scan`
+  - `parser_note`: Explains the fallback (only on the `byte_scan` path)
+- **Note**: Speaker notes are not extracted
 
 ### OpenDocument Text (ODT)
 - **MIME Types**: 

@@ -1,6 +1,8 @@
 # Migrating to omniparse 0.4.x
 
-This covers upgrades **from 0.2.x or 0.3.x to 0.4.1**. Read it together with
+This covers upgrades **from 0.2.x or 0.3.x to 0.4.1 and later**. Items
+marked **0.4.2+** are in the next release (currently unreleased) and do not
+apply to 0.4.1. Read it together with
 [`MIGRATION_v0.3.0.md`](MIGRATION_v0.3.0.md), which covers the 0.2 → 0.3
 changes (TIFF keys, PNG compressed text, MSRV 1.88, `<?xml` detection) and
 still applies if you are coming from 0.2.x.
@@ -55,8 +57,9 @@ changes, but tests that asserted an error may now fail.
 | PDF with a damaged trailer/xref | `Err(ParseError("Failed to load PDF: ..."))` | `Ok`, with `pdf_parse_strategy` = `repaired_xref` / `raw_scan`, `pdf_parse_partial = true`, `pdf_parse_error` = original error |
 | Any XML starting with `<?xml` | detected as `image/svg+xml` → `UnsupportedFormat` | `text/xml`, parsed |
 | `.epub` | detected as DOCX → `Failed to find document.xml` | `application/epub+zip`, parsed |
-| Plain `.zip` archive; XLSX/PPTX/ODT/ODS/ODP/EPUB over 8 KB | detected as DOCX → `Failed to find document.xml` | parsed by the archive / matching document parser |
-| MP3, SVG, WebP, Markdown | `UnsupportedFormat` | parsed |
+| Plain `.zip` archive; XLSX/PPTX/ODT/ODS/ODP/EPUB over 8 KB | detected as DOCX → `Failed to find document.xml` | **0.4.2+**: parsed by the archive / matching document parser (0.4.1 still fails as in 0.2.x) |
+| MP3, SVG, WebP, Markdown | `UnsupportedFormat` | parsed (`.md` files reach the Markdown parser by path only in **0.4.2+**; 0.4.1 extracts them as plain text, see section 4) |
+| Plain text whose first line has a comma | detected as CSV → CSV parse error | **0.4.2+**: `text/plain`, parsed (section 4) |
 
 PDFs that cannot be recovered still fail, but the message has a suffix
 (`... Tried lenient fallback but recovered text was unreadable`). Match on
@@ -75,7 +78,9 @@ let partial = matches!(
 );
 ```
 
-## 4. Detection: text files are refined by extension
+## 4. Detection: text files are refined by extension (0.4.2+)
+
+Everything in this section is new in 0.4.2; 0.4.1 behaves like 0.3.x here.
 
 When content sniffing can only say "UTF-8 text", detection now lets a
 `text/*` file extension pick the specific type. In practice:
@@ -108,9 +113,15 @@ fields will see extra entries:
 - **ZIP / TAR**: `contains_unsafe_paths`
 - **HTML**: `og_*`, `twitter_*`, `canonical_url`, `http_equiv_*`,
   `viewport`, `robots`, `heading_hN_count`
-- **CSS**: `rule_count` / `selector_count` are now correct for
+- **CSS** (0.4.2+): `rule_count` / `selector_count` are now correct for
   stylesheets with more than one rule (they used to stop counting after
   the first), and `imports` now includes `@import url("...")` entries.
+- **DOC / PPT** (0.4.2+): `legacy_parse_strategy` (`structured` when text
+  came from the Word piece table / PowerPoint slide records, `byte_scan`
+  when the parser fell back to scanning for printable text). `parser_note`
+  is now only present on the `byte_scan` path; on `structured` results it
+  is absent. On the `structured` path PPT `slide_count` is exact (it was
+  an estimate).
 
 ## 6. CLI
 
@@ -137,7 +148,8 @@ Skip this section if you are coming from 0.2.x.
 1. Using `features = ["python"]`? Stay on 0.2.1 (section 1).
 2. Using `default-features = false`? Add `features = ["pdf", ...]` back
    (section 2).
-3. Tests that expect PDF, XML or EPUB errors? Re-check them (section 3).
+3. Tests that expect PDF, XML, EPUB, ZIP or CSV errors? Re-check them
+   (section 3; the ZIP and CSV rows need 0.4.2+).
 4. Matching on error message strings? Match `Error` variants instead.
 5. Then follow the checklist in `MIGRATION_v0.3.0.md` if you're coming
    from 0.2.x.
