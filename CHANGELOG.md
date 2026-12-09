@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-09
+
 ### Security
 - **Dependencies with published advisories upgraded.** `zip` 0.6 → 9
   (RUSTSEC-2026-0367, -0368, -0369, -0429, -0545, -0548, and `zstd-safe`
