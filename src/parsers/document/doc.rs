@@ -4,6 +4,7 @@
 //! Note: Full DOC parsing is complex due to the proprietary binary format. This implementation
 //! provides basic text extraction and metadata where possible.
 
+use super::ole;
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::utils::security::{FileSizeLimits, validate_file_size};
@@ -35,11 +36,33 @@ impl Parser for DocParser {
             ));
         }
 
-        // Extract text content
-        let content_text = extract_text(data)?;
-
-        // Extract metadata
-        let metadata = extract_metadata(data)?;
+        let (content_text, metadata) = match parse_structured(data) {
+            Ok((text, properties)) => {
+                let mut metadata = Metadata::new();
+                for (key, value) in properties {
+                    metadata.insert(key, value);
+                }
+                metadata.insert(
+                    "legacy_parse_strategy".to_string(),
+                    MetadataValue::Text("structured".to_string()),
+                );
+                (text, metadata)
+            }
+            Err(Structured::Encrypted) => {
+                return Err(Error::ParseError(
+                    "File is password-protected or encrypted".to_string(),
+                ));
+            }
+            Err(Structured::Fallback(_reason)) => {
+                let text = extract_text(data)?;
+                let mut metadata = extract_metadata(data)?;
+                metadata.insert(
+                    "legacy_parse_strategy".to_string(),
+                    MetadataValue::Text("byte_scan".to_string()),
+                );
+                (text, metadata)
+            }
+        };
 
         Ok(ExtractionResult {
             mime_type: mime_type.to_string(),
@@ -53,6 +76,174 @@ impl Parser for DocParser {
 /// Check if the data starts with OLE2 magic bytes
 fn is_ole2_file(data: &[u8]) -> bool {
     data.len() >= 8 && data[0..8] == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]
+}
+
+/// Why the structured parse did not produce text.
+enum Structured {
+    /// The FIB says the document is encrypted: report it, don't fall back.
+    Encrypted,
+    /// Anything else: fall back to the byte scan.
+    Fallback(String),
+}
+
+fn fallback(reason: &str) -> Structured {
+    Structured::Fallback(reason.to_string())
+}
+
+/// The parts of the File Information Block the text extraction needs.
+struct Fib {
+    table_stream: &'static str,
+    fc_clx: usize,
+    lcb_clx: usize,
+}
+
+/// Parse the FIB at the start of the WordDocument stream (MS-DOC 2.5.1).
+fn parse_fib(word: &[u8]) -> std::result::Result<Fib, Structured> {
+    let short = || fallback("FIB truncated");
+    if ole::read_u16(word, 0).ok_or_else(short)? != 0xA5EC {
+        return Err(fallback("not a Word FIB"));
+    }
+    let n_fib = ole::read_u16(word, 2).ok_or_else(short)?;
+    let flags = ole::read_u16(word, 0x0A).ok_or_else(short)?;
+    if flags & 0x0100 != 0 {
+        return Err(Structured::Encrypted);
+    }
+    if n_fib < 0x00C1 {
+        return Err(fallback("pre-Word-97 FIB"));
+    }
+    let table_stream = if flags & 0x0200 != 0 {
+        "1Table"
+    } else {
+        "0Table"
+    };
+
+    // FibBase (32 bytes), then csw + fibRgW, cslw + fibRgLw, cbRgFcLcb + pairs.
+    let mut pos = 32;
+    let csw = usize::from(ole::read_u16(word, pos).ok_or_else(short)?);
+    pos += 2 + csw * 2;
+    let cslw = usize::from(ole::read_u16(word, pos).ok_or_else(short)?);
+    pos += 2 + cslw * 4;
+    let cb_rg_fc_lcb = ole::read_u16(word, pos).ok_or_else(short)?;
+    pos += 2;
+    if cb_rg_fc_lcb < 0x5D {
+        return Err(fallback("FibRgFcLcb97 missing"));
+    }
+    let fc_clx = ole::read_u32(word, pos + 33 * 8).ok_or_else(short)? as usize;
+    let lcb_clx = ole::read_u32(word, pos + 33 * 8 + 4).ok_or_else(short)? as usize;
+    if lcb_clx == 0 {
+        return Err(fallback("empty CLX"));
+    }
+    Ok(Fib {
+        table_stream,
+        fc_clx,
+        lcb_clx,
+    })
+}
+
+/// Reassemble the document text from the CLX piece table (MS-DOC 2.9.38).
+fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structured> {
+    let bad = || fallback("malformed piece table");
+    let mut i = 0;
+    // Skip Prc entries (property modifiers): 0x01, cbGrpprl u16, grpprl.
+    while clx.get(i) == Some(&0x01) {
+        let cb = usize::from(ole::read_u16(clx, i + 1).ok_or_else(bad)?);
+        i += 3 + cb;
+    }
+    if clx.get(i) != Some(&0x02) {
+        return Err(fallback("no Pcdt in CLX"));
+    }
+    let lcb = ole::read_u32(clx, i + 1).ok_or_else(bad)? as usize;
+    let plc = clx
+        .get(i + 5..(i + 5).checked_add(lcb).ok_or_else(bad)?)
+        .ok_or_else(bad)?;
+    if lcb < 4 || !(lcb - 4).is_multiple_of(12) {
+        return Err(bad());
+    }
+    let n = (lcb - 4) / 12;
+    let mut text = String::new();
+    for k in 0..n {
+        let cp_start = ole::read_u32(plc, k * 4).ok_or_else(bad)?;
+        let cp_end = ole::read_u32(plc, (k + 1) * 4).ok_or_else(bad)?;
+        let len = cp_end.checked_sub(cp_start).ok_or_else(bad)? as usize;
+        let fc_raw = ole::read_u32(plc, (n + 1) * 4 + k * 8 + 2).ok_or_else(bad)?;
+        let fc = (fc_raw & 0x3FFF_FFFF) as usize;
+        if fc_raw & 0x4000_0000 != 0 {
+            // Compressed: 8-bit cp1252 at fc / 2.
+            let start = fc / 2;
+            let bytes = word
+                .get(start..start.checked_add(len).ok_or_else(bad)?)
+                .ok_or_else(bad)?;
+            text.push_str(&ole::decode_cp1252(bytes));
+        } else {
+            let end = fc
+                .checked_add(len.checked_mul(2).ok_or_else(bad)?)
+                .ok_or_else(bad)?;
+            text.push_str(&ole::decode_utf16le(word.get(fc..end).ok_or_else(bad)?));
+        }
+    }
+    Ok(text)
+}
+
+/// Turn Word's in-band control characters into plain text: paragraph and
+/// line marks become `\n`, cell marks `\t`; field codes are dropped and field
+/// results kept; other C0 controls are removed.
+fn clean_word_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    // One entry per open field: true while in its code (hidden), false once
+    // its separator (0x14) has been seen and its result is showing.
+    let mut fields: Vec<bool> = Vec::new();
+    for c in raw.chars() {
+        match c {
+            '\u{13}' => {
+                fields.push(true);
+                continue;
+            }
+            '\u{14}' => {
+                if let Some(in_code) = fields.last_mut() {
+                    *in_code = false;
+                }
+                continue;
+            }
+            '\u{15}' => {
+                fields.pop();
+                continue;
+            }
+            _ => {}
+        }
+        if fields.iter().any(|&in_code| in_code) {
+            continue;
+        }
+        match c {
+            '\r' | '\u{0B}' | '\u{0C}' => out.push('\n'),
+            '\u{07}' => out.push('\t'),
+            '\n' | '\t' => out.push(c),
+            c if c < '\u{20}' => {}
+            c => out.push(c),
+        }
+    }
+    out.trim_end().to_string()
+}
+
+/// Text and SummaryInformation properties via the real Word structures.
+fn parse_structured(
+    data: &[u8],
+) -> std::result::Result<(String, Vec<(String, MetadataValue)>), Structured> {
+    let mut cf = ole::open(data).map_err(|e| Structured::Fallback(e.to_string()))?;
+    let word = ole::read_stream(&mut cf, "WordDocument")
+        .ok_or_else(|| fallback("missing WordDocument stream"))?;
+    let fib = parse_fib(&word)?;
+    let table = ole::read_stream(&mut cf, fib.table_stream)
+        .ok_or_else(|| fallback("missing table stream"))?;
+    let clx = fib
+        .fc_clx
+        .checked_add(fib.lcb_clx)
+        .and_then(|end| table.get(fib.fc_clx..end))
+        .ok_or_else(|| fallback("CLX outside table stream"))?;
+    let text = clean_word_text(&decode_pieces(&word, clx)?);
+    if text.trim().is_empty() {
+        return Err(fallback("no text in piece table"));
+    }
+    Ok((text, ole::summary_info(&mut cf)))
 }
 
 /// Extract text content from DOC file
@@ -299,5 +490,186 @@ mod tests {
         assert!(!is_likely_text("123"));
         assert!(!is_likely_text("!!!"));
         assert!(!is_likely_text("ab")); // Too short
+    }
+
+    use crate::parsers::document::ole::test_support::build_container;
+
+    const FLAG_ENCRYPTED: u16 = 0x0100;
+    const FLAG_TABLE_1: u16 = 0x0200;
+    const NFIB_WORD97: u16 = 0x00C1;
+
+    /// A WordDocument stream with a Word 97 FIB whose CLX sits at offset 0
+    /// of the table stream, plus text bytes placed at the given offsets.
+    fn word_stream(
+        flags: u16,
+        n_fib: u16,
+        lcb_clx: u32,
+        placements: &[(usize, Vec<u8>)],
+    ) -> Vec<u8> {
+        let end = placements
+            .iter()
+            .map(|(at, b)| at + b.len())
+            .max()
+            .unwrap_or(0)
+            .max(1024);
+        let mut w = vec![0u8; end];
+        w[0..2].copy_from_slice(&0xA5ECu16.to_le_bytes());
+        w[2..4].copy_from_slice(&n_fib.to_le_bytes());
+        w[0x0A..0x0C].copy_from_slice(&flags.to_le_bytes());
+        let mut pos = 32;
+        w[pos..pos + 2].copy_from_slice(&14u16.to_le_bytes()); // csw
+        pos += 2 + 14 * 2;
+        w[pos..pos + 2].copy_from_slice(&22u16.to_le_bytes()); // cslw
+        pos += 2 + 22 * 4;
+        w[pos..pos + 2].copy_from_slice(&0x5Du16.to_le_bytes()); // cbRgFcLcb
+        pos += 2;
+        let clx_entry = pos + 33 * 8; // fcClx / lcbClx
+        w[clx_entry..clx_entry + 4].copy_from_slice(&0u32.to_le_bytes());
+        w[clx_entry + 4..clx_entry + 8].copy_from_slice(&lcb_clx.to_le_bytes());
+        for (at, bytes) in placements {
+            w[*at..at + bytes.len()].copy_from_slice(bytes);
+        }
+        w
+    }
+
+    /// A CLX holding only a piece table: (character count, raw FcCompressed).
+    fn clx(pieces: &[(u32, u32)]) -> Vec<u8> {
+        let mut plc = Vec::new();
+        let mut cp = 0u32;
+        plc.extend(cp.to_le_bytes());
+        for (len, _) in pieces {
+            cp += len;
+            plc.extend(cp.to_le_bytes());
+        }
+        for (_, fc) in pieces {
+            plc.extend(0u16.to_le_bytes());
+            plc.extend(fc.to_le_bytes());
+            plc.extend(0u16.to_le_bytes());
+        }
+        let mut out = vec![0x02];
+        out.extend((plc.len() as u32).to_le_bytes());
+        out.extend(plc);
+        out
+    }
+
+    fn utf16(s: &str) -> Vec<u8> {
+        s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    }
+
+    fn meta_text(r: &ExtractionResult, key: &str) -> Option<String> {
+        match r.metadata.get(key) {
+            Some(MetadataValue::Text(s)) => Some(s.clone()),
+            _ => None,
+        }
+    }
+
+    fn text_of(r: &ExtractionResult) -> &str {
+        match &r.content {
+            Content::Text(t) => t,
+            other => panic!("expected text, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn structured_parse_decodes_compressed_and_utf16_pieces() {
+        let cp1252 = b"Hello \x93quoted\x94\r".to_vec();
+        let unicode = utf16("na\u{ef}ve caf\u{e9} \u{2014} \u{6771}\u{4eac}\r");
+        let pieces = [
+            (cp1252.len() as u32, (1024u32 * 2) | 0x4000_0000), // compressed at 1024
+            ((unicode.len() / 2) as u32, 1200),                 // UTF-16 at 1200
+        ];
+        let table = clx(&pieces);
+        let word = word_stream(
+            FLAG_TABLE_1,
+            NFIB_WORD97,
+            table.len() as u32,
+            &[(1024, cp1252), (1200, unicode)],
+        );
+        let data = build_container(&[("WordDocument", &word), ("1Table", &table)]);
+
+        let r = DocParser.parse(&data, "application/msword").unwrap();
+        assert_eq!(
+            text_of(&r),
+            "Hello \u{201C}quoted\u{201D}\nna\u{ef}ve caf\u{e9} \u{2014} \u{6771}\u{4eac}"
+        );
+        assert_eq!(
+            meta_text(&r, "legacy_parse_strategy").as_deref(),
+            Some("structured")
+        );
+        assert!(r.metadata.get("parser_note").is_none());
+    }
+
+    #[test]
+    fn table_stream_zero_is_used_when_flag_clear() {
+        let body = b"Zero table text\r".to_vec();
+        let table = clx(&[(body.len() as u32, (1024u32 * 2) | 0x4000_0000)]);
+        let word = word_stream(0, NFIB_WORD97, table.len() as u32, &[(1024, body)]);
+        let data = build_container(&[("WordDocument", &word), ("0Table", &table)]);
+        let r = DocParser.parse(&data, "application/msword").unwrap();
+        assert_eq!(text_of(&r), "Zero table text");
+    }
+
+    #[test]
+    fn clean_word_text_strips_fields_and_controls() {
+        assert_eq!(
+            clean_word_text(
+                "A \u{13} HYPERLINK \"x\" \u{14}link\u{15} B \u{13}PAGE\u{15}C\u{07}D\u{01}\r"
+            ),
+            "A link B C\tD"
+        );
+        // Nested field inside a field's code is hidden with the code.
+        assert_eq!(
+            clean_word_text("\u{13}outer \u{13}inner\u{14}x\u{15}\u{14}shown\u{15}"),
+            "shown"
+        );
+        assert_eq!(
+            clean_word_text("one\u{0B}two\u{0C}three"),
+            "one\ntwo\nthree"
+        );
+    }
+
+    #[test]
+    fn encrypted_doc_reports_encryption() {
+        let word = word_stream(FLAG_ENCRYPTED | FLAG_TABLE_1, NFIB_WORD97, 0, &[]);
+        let data = build_container(&[("WordDocument", &word)]);
+        match DocParser.parse(&data, "application/msword") {
+            Err(Error::ParseError(msg)) => {
+                assert_eq!(msg, "File is password-protected or encrypted")
+            }
+            other => panic!("expected encryption error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn word6_fib_falls_back_to_byte_scan() {
+        let word = word_stream(
+            FLAG_TABLE_1,
+            0x0065,
+            0,
+            &[(1024, b"Fallback document text".to_vec())],
+        );
+        let data = build_container(&[("WordDocument", &word)]);
+        let r = DocParser.parse(&data, "application/msword").unwrap();
+        assert_eq!(
+            meta_text(&r, "legacy_parse_strategy").as_deref(),
+            Some("byte_scan")
+        );
+        assert!(r.metadata.get("parser_note").is_some());
+        assert!(text_of(&r).contains("Fallback document text"));
+    }
+
+    #[test]
+    fn truncated_piece_table_falls_back_to_byte_scan() {
+        let body = b"Fallback document text\r".to_vec();
+        let table = clx(&[(body.len() as u32, (1024u32 * 2) | 0x4000_0000)]);
+        // Claim a CLX far longer than the table stream holds.
+        let word = word_stream(FLAG_TABLE_1, NFIB_WORD97, 4096, &[(1024, body)]);
+        let data = build_container(&[("WordDocument", &word), ("1Table", &table)]);
+        let r = DocParser.parse(&data, "application/msword").unwrap();
+        assert_eq!(
+            meta_text(&r, "legacy_parse_strategy").as_deref(),
+            Some("byte_scan")
+        );
+        assert!(r.metadata.get("parser_note").is_some());
     }
 }
