@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-09
+
+### Fixed
+- **DOC tables with empty cells came out with cells shifted.** 0.4.2 read
+  two cell marks in a row as the end of a table row, but an empty cell
+  produces the same pair, so such rows were split and the next row's
+  cells moved by one. Every cell and row-end mark is a tab again, as
+  before 0.4.2, so each cell keeps its position.
+
 ## [0.4.2] - 2026-12-09
 
 ### Fixed
