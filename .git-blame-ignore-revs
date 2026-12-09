@@ -1,0 +1,7 @@
+# Formatting-only commits, skipped by `git blame` (GitHub applies this file
+# automatically; locally run `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+# This PR must be merged with a merge commit so these hashes stay valid; if it
+# is squashed or rebased, update them in a follow-up commit on main.
+
+# cargo fmt --all
+e172591fc32098679f0ae0fc951458de89b6db98
