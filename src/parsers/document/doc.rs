@@ -197,10 +197,10 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
 }
 
 /// Turn Word's in-band control characters into plain text: paragraph and
-/// line marks become `\n`, cell marks `\t` and a row-end mark (the 0x07
-/// directly after a cell mark) `\n`; a non-breaking hyphen (0x1E) becomes
-/// `-`; field codes are dropped and field results kept; other C0 controls,
-/// including the optional hyphen (0x1F), are removed.
+/// line marks become `\n`, cell and row-end marks (0x07) `\t`; a
+/// non-breaking hyphen (0x1E) becomes `-`; field codes are dropped and field
+/// results kept; other C0 controls, including the optional hyphen (0x1F),
+/// are removed.
 fn clean_word_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     // One entry per open field: true while in its code (hidden), false once
@@ -209,8 +209,6 @@ fn clean_word_text(raw: &str) -> String {
     // How many entries of `fields` are `true`: text is hidden while any open
     // field is still in its code. A counter keeps this O(1) per character.
     let mut hidden: usize = 0;
-    // True right after a cell mark (0x07): a second 0x07 is the row-end mark.
-    let mut after_cell_mark = false;
     for c in raw.chars() {
         match c {
             '\u{13}' => {
@@ -238,24 +236,12 @@ fn clean_word_text(raw: &str) -> String {
         if hidden > 0 {
             continue;
         }
-        if c == '\u{07}' {
-            if after_cell_mark {
-                // Second 0x07 in a row: the row-end mark. End the line in
-                // place of the tab the preceding cell mark emitted.
-                if out.ends_with('\t') {
-                    out.pop();
-                }
-                out.push('\n');
-                after_cell_mark = false;
-            } else {
-                out.push('\t');
-                after_cell_mark = true;
-            }
-            continue;
-        }
-        after_cell_mark = false;
         match c {
             '\r' | '\u{0B}' | '\u{0C}' => out.push('\n'),
+            // Cell and row-end marks are both 0x07 and can't be told
+            // apart without paragraph properties (an empty cell also gives
+            // two in a row), so each is a tab: cells keep their positions.
+            '\u{07}' => out.push('\t'),
             '\u{1E}' => out.push('-'),
             '\n' | '\t' => out.push(c),
             c if c < '\u{20}' => {}
@@ -677,12 +663,14 @@ mod tests {
     }
 
     #[test]
-    fn clean_word_text_ends_table_rows_with_newline() {
-        // Cell mark (0x07) then row mark (a second 0x07) ends the row.
-        assert_eq!(
-            clean_word_text("a\u{07}b\u{07}\u{07}c\u{07}d\u{07}\u{07}"),
-            "a\tb\nc\td"
-        );
+    fn clean_word_text_keeps_cell_positions_with_empty_cells() {
+        // Rows a|(empty)|c, d|e|(empty), g|h|i. Each cell ends with 0x07 and
+        // each row with another 0x07, so an empty cell also reads as two
+        // marks in a row: every mark must stay a tab or cells shift.
+        let raw = "a\u{07}\u{07}c\u{07}\u{07}\
+                   d\u{07}e\u{07}\u{07}\u{07}\
+                   g\u{07}h\u{07}i\u{07}\u{07}";
+        assert_eq!(clean_word_text(raw), "a\t\tc\t\td\te\t\t\tg\th\ti");
     }
 
     #[test]
