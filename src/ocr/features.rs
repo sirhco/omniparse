@@ -383,14 +383,11 @@ fn hu_moments(img: &GrayImage) -> [f32; 7] {
     let phi3 = (n30 - 3.0 * n12).powi(2) + (3.0 * n21 - n03).powi(2);
     let phi4 = (n30 + n12).powi(2) + (n21 + n03).powi(2);
     let phi5 = (n30 - 3.0 * n12) * (n30 + n12) * ((n30 + n12).powi(2) - 3.0 * (n21 + n03).powi(2))
-        + (3.0 * n21 - n03) * (n21 + n03)
-            * (3.0 * (n30 + n12).powi(2) - (n21 + n03).powi(2));
+        + (3.0 * n21 - n03) * (n21 + n03) * (3.0 * (n30 + n12).powi(2) - (n21 + n03).powi(2));
     let phi6 = (n20 - n02) * ((n30 + n12).powi(2) - (n21 + n03).powi(2))
         + 4.0 * n11 * (n30 + n12) * (n21 + n03);
-    let phi7 = (3.0 * n21 - n03) * (n30 + n12)
-        * ((n30 + n12).powi(2) - 3.0 * (n21 + n03).powi(2))
-        - (n30 - 3.0 * n12) * (n21 + n03)
-            * (3.0 * (n30 + n12).powi(2) - (n21 + n03).powi(2));
+    let phi7 = (3.0 * n21 - n03) * (n30 + n12) * ((n30 + n12).powi(2) - 3.0 * (n21 + n03).powi(2))
+        - (n30 - 3.0 * n12) * (n21 + n03) * (3.0 * (n30 + n12).powi(2) - (n21 + n03).powi(2));
 
     let raw = [phi1, phi2, phi3, phi4, phi5, phi6, phi7];
     let mut out = [0f32; 7];
@@ -532,7 +529,10 @@ fn skeleton_stats(img: &GrayImage) -> SkeletonStats {
             }
             skeleton_len += 1;
             let count = if x > 0 && x < w - 1 && y > 0 && y < h - 1 {
-                neighbors8(&buf, w, x, y).iter().filter(|&&v| v == 1).count() as u32
+                neighbors8(&buf, w, x, y)
+                    .iter()
+                    .filter(|&&v| v == 1)
+                    .count() as u32
             } else {
                 1 // border; treat as endpoint
             };

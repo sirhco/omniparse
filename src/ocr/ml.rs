@@ -87,8 +87,8 @@ impl MlOcrEngine {
             recognition_model: Some(recognition),
             ..Default::default()
         };
-        let inner = MlInnerEngine::new(params)
-            .map_err(|e| OcrError::Config(format!("ocrs init: {e}")))?;
+        let inner =
+            MlInnerEngine::new(params).map_err(|e| OcrError::Config(format!("ocrs init: {e}")))?;
         Ok(Self { inner })
     }
 

@@ -1,21 +1,21 @@
 //! Text format parsers
 
-mod plain;
-mod json;
-mod csv;
-mod xml;
-mod html;
 mod css;
-mod rtf;
+mod csv;
+mod html;
+mod json;
 #[cfg(feature = "markdown")]
 mod markdown;
+mod plain;
+mod rtf;
+mod xml;
 
-pub use plain::PlainTextParser;
-pub use json::JsonParser;
-pub use csv::CsvParser;
-pub use xml::XmlParser;
-pub use html::HtmlParser;
 pub use css::CssParser;
-pub use rtf::RtfParser;
+pub use csv::CsvParser;
+pub use html::HtmlParser;
+pub use json::JsonParser;
 #[cfg(feature = "markdown")]
 pub use markdown::MarkdownParser;
+pub use plain::PlainTextParser;
+pub use rtf::RtfParser;
+pub use xml::XmlParser;

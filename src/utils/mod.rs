@@ -44,6 +44,6 @@
 //! }
 //! ```
 
-pub mod streaming;
 pub mod parallel;
 pub mod security;
+pub mod streaming;

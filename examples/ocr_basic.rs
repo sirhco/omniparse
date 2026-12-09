@@ -12,7 +12,7 @@
 #[cfg(feature = "ocr")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use image::{DynamicImage, GrayImage, Luma};
-    use omniparse::ocr::{prototypes::BUNDLED_GLYPHS, OcrEngine};
+    use omniparse::ocr::{OcrEngine, prototypes::BUNDLED_GLYPHS};
 
     let path = std::env::args().nth(1);
 

@@ -36,9 +36,9 @@ pub mod error;
 pub mod features;
 pub mod kdtree;
 pub mod layout;
-pub mod mser;
 #[cfg(feature = "ocr-ml")]
 pub mod ml;
+pub mod mser;
 pub mod postprocess;
 pub mod preprocess;
 pub mod prototypes;
@@ -241,7 +241,10 @@ impl OcrEngine {
         if let Some(dir) = debug_dir {
             let _ = gray.save(dir.join("02_preprocessed.png"));
         }
-        let mut regions = self.layout.detect_regions(&gray).map_err(crate::core::Error::from)?;
+        let mut regions = self
+            .layout
+            .detect_regions(&gray)
+            .map_err(crate::core::Error::from)?;
         if let Some(cv_max) = self.cfg.stroke_width_cv_max {
             regions = layout::filter_by_stroke_width_constancy(&gray, regions, cv_max);
         }
@@ -369,11 +372,15 @@ impl OcrEngineBuilder {
     }
     pub fn build(self) -> OcrEngine {
         OcrEngine {
-            pre: self.pre.unwrap_or_else(|| Box::new(ImageprocPreprocessor::new())),
+            pre: self
+                .pre
+                .unwrap_or_else(|| Box::new(ImageprocPreprocessor::new())),
             layout: self
                 .layout
                 .unwrap_or_else(|| Box::new(ConnectedComponentAnalyzer::default())),
-            recog: self.recog.unwrap_or_else(|| Box::new(FeatureRecognizer::with_default_prototypes())),
+            recog: self
+                .recog
+                .unwrap_or_else(|| Box::new(FeatureRecognizer::with_default_prototypes())),
             post: self.post.unwrap_or_else(|| Box::new(NoopCorrector)),
             cfg: self.cfg.unwrap_or_default(),
         }
@@ -386,7 +393,12 @@ impl OcrEngineBuilder {
 /// extents, divided by the smaller of their heights, exceeds `0.5`. Each line
 /// is sorted left-to-right by `region.x`.
 fn group_into_lines(mut glyphs: Vec<RecognizedLine>) -> Vec<Vec<RecognizedLine>> {
-    glyphs.sort_by(|a, b| a.region.y.cmp(&b.region.y).then_with(|| a.region.x.cmp(&b.region.x)));
+    glyphs.sort_by(|a, b| {
+        a.region
+            .y
+            .cmp(&b.region.y)
+            .then_with(|| a.region.x.cmp(&b.region.x))
+    });
 
     let mut lines: Vec<Vec<RecognizedLine>> = Vec::new();
     for glyph in glyphs {
@@ -487,10 +499,7 @@ where
 
 /// Render region bounding boxes on top of the grayscale image for
 /// diagnostics.
-fn draw_region_overlay(
-    gray: &image::GrayImage,
-    regions: &[layout::TextRegion],
-) -> image::RgbImage {
+fn draw_region_overlay(gray: &image::GrayImage, regions: &[layout::TextRegion]) -> image::RgbImage {
     let (w, h) = gray.dimensions();
     let mut out = image::RgbImage::new(w, h);
     for (x, y, px) in gray.enumerate_pixels() {
@@ -633,149 +642,146 @@ pub fn shared_engine() -> &'static OcrEngine {
 /// Build the classical OCR engine from the `OMNIPARSE_OCR_*` environment
 /// variables documented on [`try_shared_engine`].
 fn build_engine_from_env() -> std::result::Result<OcrEngine, OcrError> {
-        let mut builder = OcrEngineBuilder::default();
+    let mut builder = OcrEngineBuilder::default();
 
-        // Assemble a custom preprocessor from env overrides. We always go
-        // through this path so all envs are honored consistently.
-        let mut pre_cfg = preprocess::PreprocessConfig::default();
-        let bin_window: u32 = std::env::var("OMNIPARSE_OCR_BIN_WINDOW")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(25);
-        match std::env::var("OMNIPARSE_OCR_BINARIZE")
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "sauvola" => {
-                pre_cfg.binarize = preprocess::BinarizeMode::Sauvola {
-                    window: bin_window,
-                    k: 0.2,
-                    r: 128.0,
-                };
-            }
-            "adaptive_mean" | "adaptive-mean" => {
-                pre_cfg.binarize = preprocess::BinarizeMode::AdaptiveMean {
-                    window: bin_window,
-                    offset: 10,
-                };
-            }
-            "disabled" | "off" | "none" => {
-                pre_cfg.binarize = preprocess::BinarizeMode::Disabled;
-            }
-            "otsu" | "" => {}
-            other => eprintln!(
-                "omniparse: unknown OMNIPARSE_OCR_BINARIZE='{}'. Using Otsu.",
-                other
-            ),
+    // Assemble a custom preprocessor from env overrides. We always go
+    // through this path so all envs are honored consistently.
+    let mut pre_cfg = preprocess::PreprocessConfig::default();
+    let bin_window: u32 = std::env::var("OMNIPARSE_OCR_BIN_WINDOW")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(25);
+    match std::env::var("OMNIPARSE_OCR_BINARIZE")
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "sauvola" => {
+            pre_cfg.binarize = preprocess::BinarizeMode::Sauvola {
+                window: bin_window,
+                k: 0.2,
+                r: 128.0,
+            };
         }
-        if std::env::var("OMNIPARSE_OCR_CLAHE")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false)
-        {
-            pre_cfg.clahe = true;
+        "adaptive_mean" | "adaptive-mean" => {
+            pre_cfg.binarize = preprocess::BinarizeMode::AdaptiveMean {
+                window: bin_window,
+                offset: 10,
+            };
         }
-        if let Ok(v) = std::env::var("OMNIPARSE_OCR_TOPHAT") {
-            if let Ok(r) = v.parse::<u32>() {
-                pre_cfg.tophat_radius = r;
-            }
+        "disabled" | "off" | "none" => {
+            pre_cfg.binarize = preprocess::BinarizeMode::Disabled;
         }
-        if let Ok(v) = std::env::var("OMNIPARSE_OCR_DESPECKLE") {
-            if let Ok(r) = v.parse::<u32>() {
-                pre_cfg.despeckle_radius = r;
-            }
+        "otsu" | "" => {}
+        other => eprintln!(
+            "omniparse: unknown OMNIPARSE_OCR_BINARIZE='{}'. Using Otsu.",
+            other
+        ),
+    }
+    if std::env::var("OMNIPARSE_OCR_CLAHE")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+    {
+        pre_cfg.clahe = true;
+    }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_TOPHAT") {
+        if let Ok(r) = v.parse::<u32>() {
+            pre_cfg.tophat_radius = r;
         }
-        if let Ok(v) = std::env::var("OMNIPARSE_OCR_BILATERAL") {
-            if let Ok(r) = v.parse::<u32>() {
-                pre_cfg.bilateral_radius = r;
-            }
+    }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_DESPECKLE") {
+        if let Ok(r) = v.parse::<u32>() {
+            pre_cfg.despeckle_radius = r;
         }
-        if let Ok(v) = std::env::var("OMNIPARSE_OCR_UNSHARP") {
-            if let Ok(amt) = v.parse::<f32>() {
-                pre_cfg.unsharp_amount = amt;
-            }
+    }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_BILATERAL") {
+        if let Ok(r) = v.parse::<u32>() {
+            pre_cfg.bilateral_radius = r;
         }
-        builder = builder.preprocessor(preprocess::ImageprocPreprocessor::with_config(pre_cfg));
+    }
+    if let Ok(v) = std::env::var("OMNIPARSE_OCR_UNSHARP") {
+        if let Ok(amt) = v.parse::<f32>() {
+            pre_cfg.unsharp_amount = amt;
+        }
+    }
+    builder = builder.preprocessor(preprocess::ImageprocPreprocessor::with_config(pre_cfg));
 
-        let k: usize = std::env::var("OMNIPARSE_OCR_K")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(1);
-        let polarity = std::env::var("OMNIPARSE_OCR_POLARITY")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("both"))
-            .unwrap_or(false);
-        let use_kdtree = std::env::var("OMNIPARSE_OCR_KDTREE")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+    let k: usize = std::env::var("OMNIPARSE_OCR_K")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
+    let polarity = std::env::var("OMNIPARSE_OCR_POLARITY")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("both"))
+        .unwrap_or(false);
+    let use_kdtree = std::env::var("OMNIPARSE_OCR_KDTREE")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
 
-        let normalize_height = std::env::var("OMNIPARSE_OCR_NORMALIZE_HEIGHT")
-            .ok()
-            .and_then(|v| v.parse::<u32>().ok())
-            .filter(|v| *v >= 4);
+    let normalize_height = std::env::var("OMNIPARSE_OCR_NORMALIZE_HEIGHT")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|v| *v >= 4);
 
-        let finalize_recognizer = |r: recognize::FeatureRecognizer| {
-            let r = r
-                .with_k(k)
-                .with_both_polarities(polarity)
-                .with_normalize_height(normalize_height);
-            if use_kdtree {
-                r.build_kdtree()
-            } else {
-                r
+    let finalize_recognizer = |r: recognize::FeatureRecognizer| {
+        let r = r
+            .with_k(k)
+            .with_both_polarities(polarity)
+            .with_normalize_height(normalize_height);
+        if use_kdtree { r.build_kdtree() } else { r }
+    };
+
+    if let Ok(path) = std::env::var("OMNIPARSE_OCR_PROTOTYPES") {
+        match prototypes::load_prototypes_json(&path) {
+            Ok(protos) => {
+                builder = builder.recognizer(finalize_recognizer(
+                    recognize::FeatureRecognizer::new(protos),
+                ));
             }
-        };
-
-        if let Ok(path) = std::env::var("OMNIPARSE_OCR_PROTOTYPES") {
-            match prototypes::load_prototypes_json(&path) {
-                Ok(protos) => {
-                    builder = builder
-                        .recognizer(finalize_recognizer(recognize::FeatureRecognizer::new(protos)));
-                }
-                Err(e) => {
-                    // Hard failure — silently using bundled 7×9 bitmap
-                    // prototypes against a user who explicitly asked for a
-                    // trained set produces uniformly-garbage output that the
-                    // caller has no way to distinguish from "OCR ran fine".
-                    // Refuse to build the engine and report why; callers see
-                    // `ocr_status = "error"` with this message in `ocr_error`.
-                    // Unset the env var to opt back into the bundled set.
-                    return Err(OcrError::Config(format!(
-                        "OMNIPARSE_OCR_PROTOTYPES='{}' could not be loaded: {}. \
+            Err(e) => {
+                // Hard failure — silently using bundled 7×9 bitmap
+                // prototypes against a user who explicitly asked for a
+                // trained set produces uniformly-garbage output that the
+                // caller has no way to distinguish from "OCR ran fine".
+                // Refuse to build the engine and report why; callers see
+                // `ocr_status = "error"` with this message in `ocr_error`.
+                // Unset the env var to opt back into the bundled set.
+                return Err(OcrError::Config(format!(
+                    "OMNIPARSE_OCR_PROTOTYPES='{}' could not be loaded: {}. \
                          Either fix the path (retrain with `cargo run --features ocr-train \
                          --example train_prototypes -- <font.ttf> <out.json> <px-sizes>`) \
                          or unset the env var to use the bundled bitmap set.",
-                        path, e
-                    )));
-                }
-            }
-        } else if k > 1 || polarity || use_kdtree || normalize_height.is_some() {
-            // No user prototype path but some recognizer knob requested.
-            builder = builder.recognizer(finalize_recognizer(
-                recognize::FeatureRecognizer::with_default_prototypes(),
-            ));
-        }
-
-        match std::env::var("OMNIPARSE_OCR_LAYOUT")
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "swt" => {
-                builder = builder.layout(swt::SwtLayoutAnalyzer::new());
-            }
-            "mser" => {
-                builder = builder.layout(mser::MserLayoutAnalyzer::new());
-            }
-            "cca" | "" => {}
-            other => {
-                eprintln!(
-                    "omniparse: unknown OMNIPARSE_OCR_LAYOUT='{}'. Using default CCA.",
-                    other
-                );
+                    path, e
+                )));
             }
         }
+    } else if k > 1 || polarity || use_kdtree || normalize_height.is_some() {
+        // No user prototype path but some recognizer knob requested.
+        builder = builder.recognizer(finalize_recognizer(
+            recognize::FeatureRecognizer::with_default_prototypes(),
+        ));
+    }
 
-        Ok(builder.build())
+    match std::env::var("OMNIPARSE_OCR_LAYOUT")
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "swt" => {
+            builder = builder.layout(swt::SwtLayoutAnalyzer::new());
+        }
+        "mser" => {
+            builder = builder.layout(mser::MserLayoutAnalyzer::new());
+        }
+        "cca" | "" => {}
+        other => {
+            eprintln!(
+                "omniparse: unknown OMNIPARSE_OCR_LAYOUT='{}'. Using default CCA.",
+                other
+            );
+        }
+    }
+
+    Ok(builder.build())
 }
 
 /// Outcome of an OCR attempt from an image parser.
@@ -784,7 +790,10 @@ pub enum OcrAttempt {
     /// OCR feature not opted-in at runtime (`OMNIPARSE_OCR` env var unset).
     Disabled,
     /// OCR ran but nothing survived the min-confidence filter.
-    NoTextFound { mean_confidence: f32, regions: usize },
+    NoTextFound {
+        mean_confidence: f32,
+        regions: usize,
+    },
     /// OCR failed before producing a result (decode error, engine error).
     Error(String),
     /// OCR recognized text.
@@ -860,7 +869,10 @@ pub fn run_ocr(bytes: &[u8]) -> OcrAttempt {
 /// successful recognition.
 pub fn maybe_ocr(bytes: &[u8]) -> Option<(String, f32)> {
     match run_ocr(bytes) {
-        OcrAttempt::Recognized { text, mean_confidence } => Some((text, mean_confidence)),
+        OcrAttempt::Recognized {
+            text,
+            mean_confidence,
+        } => Some((text, mean_confidence)),
         _ => None,
     }
 }

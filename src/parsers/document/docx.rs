@@ -2,8 +2,8 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use quick_xml::events::Event;
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -20,9 +20,8 @@ impl Parser for DocxParser {
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         let cursor = Cursor::new(data);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
-            Error::ParseError(format!("Failed to open DOCX archive: {}", e))
-        })?;
+        let mut archive = ZipArchive::new(cursor)
+            .map_err(|e| Error::ParseError(format!("Failed to open DOCX archive: {}", e)))?;
 
         // Extract text content from document.xml
         let text = extract_text(&mut archive)?;
@@ -74,9 +73,9 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
             }
             Ok(Event::Text(e)) => {
                 if in_text_element {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     text.push_str(&content);
                 }
             }
@@ -94,7 +93,7 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                 return Err(Error::ParseError(format!(
                     "Error parsing document.xml: {}",
                     e
-                )))
+                )));
             }
             _ => {}
         }
@@ -139,9 +138,9 @@ fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
             }
             Ok(Event::Text(e)) => {
                 if !current_element.is_empty() {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -188,9 +187,7 @@ fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                 current_element.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => {
-                return Err(Error::ParseError(format!("Error parsing core.xml: {}", e)))
-            }
+            Err(e) => return Err(Error::ParseError(format!("Error parsing core.xml: {}", e))),
             _ => {}
         }
         buf.clear();

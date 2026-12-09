@@ -236,8 +236,8 @@ pub mod utils;
 use std::path::Path;
 
 // Re-export core types for convenience
-pub use core::{Error, Result};
 pub use core::result::{Content, ExtractionResult, Metadata, MetadataValue};
+pub use core::{Error, Result};
 
 /// Extract text and metadata from a file at the specified path.
 ///
@@ -271,7 +271,7 @@ pub use core::result::{Content, ExtractionResult, Metadata, MetadataValue};
 ///
 /// let result = extract_from_path("document.pdf")?;
 /// println!("Detected type: {}", result.mime_type);
-/// 
+///
 /// if let omniparse::Content::Text(text) = result.content {
 ///     println!("Extracted text: {}", text);
 /// }
@@ -417,26 +417,28 @@ pub fn is_mime_supported(mime_type: &str) -> bool {
 #[cfg(feature = "async")]
 pub async fn extract_from_path_async(path: impl AsRef<Path>) -> Result<ExtractionResult> {
     use tokio::io::AsyncReadExt;
-    
+
     let path = path.as_ref();
-    
+
     // Read the file asynchronously
     let mut file = tokio::fs::File::open(path).await?;
     let mut buffer = Vec::new();
     file.read_to_end(&mut buffer).await?;
-    
+
     // Use the synchronous extraction logic on the buffered data
     // We also need to detect the type from the path
     let extractor = core::Extractor::new();
     let detection = extractor.detector.detect_from_path(path)?;
-    
+
     // Get the parser and parse the data
-    let parser = extractor.registry.get_parser(&detection.mime_type)
+    let parser = extractor
+        .registry
+        .get_parser(&detection.mime_type)
         .ok_or_else(|| Error::UnsupportedFormat(detection.mime_type.clone()))?;
-    
+
     let mut result = parser.parse(&buffer, &detection.mime_type)?;
     result.detection_confidence = detection.confidence;
     result.mime_type = detection.mime_type;
-    
+
     Ok(result)
 }

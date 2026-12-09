@@ -603,10 +603,7 @@ pub fn load_prototypes_json(path: impl AsRef<Path>) -> OcrResult<Vec<Prototype>>
 /// Drops the overall prototype count without materially hurting accuracy.
 ///
 /// `max_per_label = 1` collapses each label to a single medoid.
-pub fn dedupe_prototypes(
-    prototypes: Vec<Prototype>,
-    max_per_label: usize,
-) -> Vec<Prototype> {
+pub fn dedupe_prototypes(prototypes: Vec<Prototype>, max_per_label: usize) -> Vec<Prototype> {
     let max_per_label = max_per_label.max(1);
     let mut by_label: std::collections::HashMap<char, Vec<Prototype>> =
         std::collections::HashMap::new();
@@ -649,7 +646,11 @@ fn k_medoids(items: Vec<Prototype>, k: usize) -> Vec<Prototype> {
 
     for _iter in 0..50 {
         let mut total_cost: f32 = (0..n)
-            .map(|i| (0..k).map(|m| dist[i * n + medoids[m]]).fold(f32::INFINITY, f32::min))
+            .map(|i| {
+                (0..k)
+                    .map(|m| dist[i * n + medoids[m]])
+                    .fold(f32::INFINITY, f32::min)
+            })
             .sum();
         let mut improved = false;
         for m_idx in 0..k {

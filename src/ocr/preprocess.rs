@@ -155,9 +155,7 @@ impl Preprocessor for ImageprocPreprocessor {
                 imageproc::contrast::threshold(&gray, t)
             }
             BinarizeMode::Sauvola { window, k, r } => sauvola(&gray, *window, *k, *r),
-            BinarizeMode::AdaptiveMean { window, offset } => {
-                adaptive_mean(&gray, *window, *offset)
-            }
+            BinarizeMode::AdaptiveMean { window, offset } => adaptive_mean(&gray, *window, *offset),
             BinarizeMode::Disabled => gray,
         };
 
@@ -271,12 +269,7 @@ fn morphological_dilate(img: &GrayImage, radius: u32) -> GrayImage {
     box_filter(img, radius, |a, b| a.max(b), 0u8)
 }
 
-fn box_filter(
-    img: &GrayImage,
-    radius: u32,
-    combine: fn(u8, u8) -> u8,
-    init: u8,
-) -> GrayImage {
+fn box_filter(img: &GrayImage, radius: u32, combine: fn(u8, u8) -> u8, init: u8) -> GrayImage {
     let (w, h) = img.dimensions();
     let r = radius as i32;
     let mut out = GrayImage::new(w, h);
@@ -508,7 +501,7 @@ fn rect_sum(ii: &[u64], iw: usize, x0: u32, y0: u32, x1: u32, y1: u32) -> u64 {
 /// Returns `None` when no reliable near-horizontal structure is detected, which
 /// lets the caller skip rotation rather than apply a noisy angle.
 fn estimate_skew(gray: &GrayImage) -> Option<f32> {
-    use imageproc::hough::{detect_lines, LineDetectionOptions};
+    use imageproc::hough::{LineDetectionOptions, detect_lines};
 
     // Work on a binarized copy so Hough sees clean edges.
     let threshold = imageproc::contrast::otsu_level(gray);
@@ -548,7 +541,7 @@ fn estimate_skew(gray: &GrayImage) -> Option<f32> {
 }
 
 fn rotate_gray(gray: &GrayImage, radians: f32) -> OcrResult<GrayImage> {
-    use imageproc::geometric_transformations::{rotate_about_center, Interpolation};
+    use imageproc::geometric_transformations::{Interpolation, rotate_about_center};
     let white = Luma([255u8]);
     Ok(rotate_about_center(
         gray,

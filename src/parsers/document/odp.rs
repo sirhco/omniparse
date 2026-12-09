@@ -2,9 +2,11 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, validate_zip_structure, check_xml_bomb, FileSizeLimits};
-use quick_xml::events::Event;
+use crate::utils::security::{
+    FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
+};
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -26,14 +28,13 @@ impl Parser for OdpParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::ODP, "ODP")?;
-        
+
         // Validate ZIP structure and check for ZIP bombs
         validate_zip_structure(data, Some(&["content.xml", "meta.xml"]))?;
-        
+
         let cursor = Cursor::new(data);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
-            Error::ParseError(format!("Failed to open ODP archive: {}", e))
-        })?;
+        let mut archive = ZipArchive::new(cursor)
+            .map_err(|e| Error::ParseError(format!("Failed to open ODP archive: {}", e)))?;
 
         // Extract text content from all slides
         let (text, slide_count) = extract_slides(&mut archive)?;
@@ -99,7 +100,7 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                         in_page = true;
                         slide_count += 1;
                         current_slide_text.clear();
-                        
+
                         // Extract slide name from draw:name attribute
                         for attr in e.attributes() {
                             if let Ok(attr) = attr {
@@ -143,14 +144,14 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                     }
                     b"page" => {
                         in_page = false;
-                        
+
                         // Add slide separator and content
                         if !all_text.is_empty() {
                             all_text.push_str("\n\n");
                         }
                         all_text.push_str(&format!("--- Slide {} ---\n", slide_count));
                         all_text.push_str(&current_slide_text.trim());
-                        
+
                         slide_name.clear();
                     }
                     _ => {}
@@ -161,7 +162,7 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
                     e
-                )))
+                )));
             }
             _ => {}
         }
@@ -206,9 +207,9 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
             }
             Ok(Event::Text(e)) => {
                 if !current_element.is_empty() {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -243,9 +244,7 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                 current_element.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => {
-                return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e)))
-            }
+            Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
         buf.clear();

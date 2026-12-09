@@ -2,7 +2,7 @@
 
 use crate::core::{Content, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, FileSizeLimits};
+use crate::utils::security::{FileSizeLimits, validate_file_size};
 use scraper::{Html, Selector};
 
 /// Parser for HTML documents
@@ -37,16 +37,16 @@ impl HtmlParser {
 
         text_parts.join("\n")
     }
-    
+
     /// Recursively extract text from an element, excluding script and style tags
     fn extract_text_from_element(element: scraper::ElementRef, text_parts: &mut Vec<String>) {
         let tag_name = element.value().name();
-        
+
         // Skip script and style tags entirely
         if tag_name == "script" || tag_name == "style" {
             return;
         }
-        
+
         // For other elements, extract direct text nodes
         for child in element.children() {
             if let Some(text_node) = child.value().as_text() {
@@ -60,7 +60,7 @@ impl HtmlParser {
             }
         }
     }
-    
+
     /// Extract metadata from HTML document
     fn extract_metadata(document: &Html) -> Metadata {
         let mut metadata = Metadata::new();
@@ -85,22 +85,40 @@ impl HtmlParser {
                     if let Some(content) = element.attr("content") {
                         match lname.as_str() {
                             "description" => {
-                                metadata.insert("description".to_string(), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    "description".to_string(),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             "author" => {
-                                metadata.insert("author".to_string(), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    "author".to_string(),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             "keywords" => {
-                                metadata.insert("keywords".to_string(), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    "keywords".to_string(),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             "viewport" => {
-                                metadata.insert("viewport".to_string(), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    "viewport".to_string(),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             "robots" => {
-                                metadata.insert("robots".to_string(), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    "robots".to_string(),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             tw if tw.starts_with("twitter:") => {
-                                metadata.insert(lname.replace(':', "_"), MetadataValue::Text(content.to_string()));
+                                metadata.insert(
+                                    lname.replace(':', "_"),
+                                    MetadataValue::Text(content.to_string()),
+                                );
                             }
                             _ => {}
                         }
@@ -127,7 +145,10 @@ impl HtmlParser {
 
                 // Direct charset attribute (HTML5)
                 if let Some(charset) = element.attr("charset") {
-                    metadata.insert("charset".to_string(), MetadataValue::Text(charset.to_string()));
+                    metadata.insert(
+                        "charset".to_string(),
+                        MetadataValue::Text(charset.to_string()),
+                    );
                 }
             }
         }
@@ -136,7 +157,10 @@ impl HtmlParser {
         if let Ok(link_selector) = Selector::parse("link[rel=\"canonical\"]") {
             if let Some(link) = document.select(&link_selector).next() {
                 if let Some(href) = link.value().attr("href") {
-                    metadata.insert("canonical_url".to_string(), MetadataValue::Text(href.to_string()));
+                    metadata.insert(
+                        "canonical_url".to_string(),
+                        MetadataValue::Text(href.to_string()),
+                    );
                 }
             }
         }
@@ -147,7 +171,10 @@ impl HtmlParser {
             if let Ok(heading_selector) = Selector::parse(&sel) {
                 let count = document.select(&heading_selector).count();
                 if count > 0 {
-                    metadata.insert(format!("heading_{}_count", sel), MetadataValue::Number(count as i64));
+                    metadata.insert(
+                        format!("heading_{}_count", sel),
+                        MetadataValue::Number(count as i64),
+                    );
                 }
             }
         }
@@ -156,7 +183,10 @@ impl HtmlParser {
         if let Ok(html_selector) = Selector::parse("html") {
             if let Some(html_element) = document.select(&html_selector).next() {
                 if let Some(lang) = html_element.value().attr("lang") {
-                    metadata.insert("language".to_string(), MetadataValue::Text(lang.to_string()));
+                    metadata.insert(
+                        "language".to_string(),
+                        MetadataValue::Text(lang.to_string()),
+                    );
                 }
             }
         }
@@ -177,19 +207,19 @@ impl Parser for HtmlParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::HTML, "HTML")?;
-        
+
         // Convert bytes to string
         let html_string = String::from_utf8_lossy(data).to_string();
-        
+
         // Parse HTML document
         let document = Html::parse_document(&html_string);
-        
+
         // Extract text content
         let text = Self::extract_text(&document);
-        
+
         // Extract metadata
         let metadata = Self::extract_metadata(&document);
-        
+
         Ok(ExtractionResult {
             mime_type: mime_type.to_string(),
             content: Content::Text(text),
@@ -235,9 +265,9 @@ mod tests {
             </body>
             </html>
         "#;
-        
+
         let result = parser.parse(html.as_bytes(), "text/html").unwrap();
-        
+
         // Check content
         if let Content::Text(text) = result.content {
             assert!(text.contains("Welcome"));
@@ -246,14 +276,29 @@ mod tests {
         } else {
             panic!("Expected text content");
         }
-        
+
         // Check metadata
         assert_eq!(result.metadata.title(), Some("Test Page"));
-        assert_eq!(result.metadata.get("description"), Some(&MetadataValue::Text("A test page".to_string())));
-        assert_eq!(result.metadata.get("author"), Some(&MetadataValue::Text("Test Author".to_string())));
-        assert_eq!(result.metadata.get("keywords"), Some(&MetadataValue::Text("test, html, parser".to_string())));
-        assert_eq!(result.metadata.get("charset"), Some(&MetadataValue::Text("UTF-8".to_string())));
-        assert_eq!(result.metadata.get("language"), Some(&MetadataValue::Text("en".to_string())));
+        assert_eq!(
+            result.metadata.get("description"),
+            Some(&MetadataValue::Text("A test page".to_string()))
+        );
+        assert_eq!(
+            result.metadata.get("author"),
+            Some(&MetadataValue::Text("Test Author".to_string()))
+        );
+        assert_eq!(
+            result.metadata.get("keywords"),
+            Some(&MetadataValue::Text("test, html, parser".to_string()))
+        );
+        assert_eq!(
+            result.metadata.get("charset"),
+            Some(&MetadataValue::Text("UTF-8".to_string()))
+        );
+        assert_eq!(
+            result.metadata.get("language"),
+            Some(&MetadataValue::Text("en".to_string()))
+        );
     }
 
     #[test]
@@ -278,9 +323,9 @@ mod tests {
             </body>
             </html>
         "#;
-        
+
         let result = parser.parse(html.as_bytes(), "text/html").unwrap();
-        
+
         if let Content::Text(text) = result.content {
             assert!(text.contains("Visible content"));
             assert!(!text.contains("console.log"));
@@ -306,11 +351,11 @@ mod tests {
             </body>
             </html>
         "#;
-        
+
         // Should handle malformed HTML gracefully
         let result = parser.parse(html.as_bytes(), "text/html");
         assert!(result.is_ok());
-        
+
         if let Ok(extraction) = result {
             if let Content::Text(text) = extraction.content {
                 assert!(text.contains("Content here"));
@@ -329,15 +374,15 @@ mod tests {
             </body>
             </html>
         "#;
-        
+
         let result = parser.parse(html.as_bytes(), "text/html").unwrap();
-        
+
         if let Content::Text(text) = result.content {
             assert!(text.contains("Simple content without metadata"));
         } else {
             panic!("Expected text content");
         }
-        
+
         // Should have no title
         assert_eq!(result.metadata.title(), None);
     }
@@ -352,7 +397,7 @@ mod tests {
             <body></body>
             </html>
         "#;
-        
+
         let result = parser.parse(html.as_bytes(), "text/html").unwrap();
         assert_eq!(result.metadata.title(), Some("Empty"));
     }

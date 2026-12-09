@@ -49,8 +49,7 @@ impl Parser for PdfParser {
                 }
                 // Tier 3 — raw content-stream scan. Pure byte heuristic.
                 let scanned = raw_scan_text(data);
-                let scanned_ok =
-                    !scanned.trim().is_empty() && looks_like_text(&scanned);
+                let scanned_ok = !scanned.trim().is_empty() && looks_like_text(&scanned);
                 if !scanned_ok {
                     // raw_scan failed or rejected as garbage. Try the
                     // fourth tier when the `pdf-extract` feature is on —
@@ -114,10 +113,7 @@ impl Parser for PdfParser {
                 // — independent of the trailer so it works even when xref
                 // is destroyed.
                 if let Some(version) = scan_pdf_version(data) {
-                    metadata.insert(
-                        "pdf_version".to_string(),
-                        MetadataValue::Text(version),
-                    );
+                    metadata.insert("pdf_version".to_string(), MetadataValue::Text(version));
                 }
                 Ok(ExtractionResult {
                     mime_type: mime_type.to_string(),
@@ -223,9 +219,8 @@ fn looks_like_text(s: &str) -> bool {
     let mut max_run = 0usize;
     for c in s.chars() {
         total += 1;
-        let is_printable = c.is_ascii_graphic()
-            || matches!(c, ' ' | '\t' | '\n' | '\r')
-            || c.is_alphabetic();
+        let is_printable =
+            c.is_ascii_graphic() || matches!(c, ' ' | '\t' | '\n' | '\r') || c.is_alphabetic();
         if is_printable {
             printable += 1;
         }
@@ -330,7 +325,7 @@ fn has_text_operators(data: &[u8]) -> bool {
 /// with MSB bit order over an 8-bit alphabet. Returns `None` when the
 /// payload isn't LZW (so the caller can try the next filter).
 fn decode_lzw(data: &[u8]) -> Option<Vec<u8>> {
-    use weezl::{decode::Decoder, BitOrder};
+    use weezl::{BitOrder, decode::Decoder};
     if data.is_empty() {
         return None;
     }
@@ -558,12 +553,7 @@ fn peek_next_operator(data: &[u8], start: usize) -> Option<String> {
     // Skip whitespace + numbers (TJ kerning offsets).
     while i < n {
         let b = data[i];
-        if b.is_ascii_whitespace()
-            || b.is_ascii_digit()
-            || b == b'-'
-            || b == b'+'
-            || b == b'.'
-        {
+        if b.is_ascii_whitespace() || b.is_ascii_digit() || b == b'-' || b == b'+' || b == b'.' {
             i += 1;
         } else {
             break;
@@ -611,7 +601,10 @@ fn extract_text(doc: &Document) -> Result<String> {
             }
             Err(e) => {
                 // Continue with other pages even if one fails
-                eprintln!("Warning: Failed to extract text from page {}: {}", page_num, e);
+                eprintln!(
+                    "Warning: Failed to extract text from page {}: {}",
+                    page_num, e
+                );
             }
         }
     }
@@ -625,7 +618,10 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
 
     // Page count
     let pages = doc.get_pages();
-    metadata.insert("page_count".to_string(), MetadataValue::Number(pages.len() as i64));
+    metadata.insert(
+        "page_count".to_string(),
+        MetadataValue::Number(pages.len() as i64),
+    );
 
     // PDF spec version ("1.4", "1.7", "2.0", ...)
     metadata.insert(
@@ -661,7 +657,10 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
     if let Some(catalog) = resolve_catalog(doc) {
         if let Ok(page_layout) = catalog.get(b"PageLayout") {
             if let Ok(s) = page_layout.as_name_str() {
-                metadata.insert("page_layout".to_string(), MetadataValue::Text(s.to_string()));
+                metadata.insert(
+                    "page_layout".to_string(),
+                    MetadataValue::Text(s.to_string()),
+                );
             }
         }
         if let Ok(page_mode) = catalog.get(b"PageMode") {
@@ -749,8 +748,12 @@ fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
     let mut seen_ids: std::collections::HashSet<lopdf::ObjectId> = std::collections::HashSet::new();
 
     for (_, page_id) in doc.get_pages() {
-        let Ok(page) = doc.get_object(page_id) else { continue };
-        let Ok(page_dict) = page.as_dict() else { continue };
+        let Ok(page) = doc.get_object(page_id) else {
+            continue;
+        };
+        let Ok(page_dict) = page.as_dict() else {
+            continue;
+        };
         let Some(resources) = page_dict
             .get(b"Resources")
             .ok()
@@ -776,8 +779,12 @@ fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
             if !seen_ids.insert(id) {
                 continue;
             }
-            let Ok(obj) = doc.get_object(id) else { continue };
-            let Ok(stream) = obj.as_stream() else { continue };
+            let Ok(obj) = doc.get_object(id) else {
+                continue;
+            };
+            let Ok(stream) = obj.as_stream() else {
+                continue;
+            };
             let subtype = stream
                 .dict
                 .get(b"Subtype")
@@ -811,9 +818,7 @@ fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
 
 /// Run OCR on every embedded image in the PDF, concatenate recognized text.
 /// Returns the recognized text (if any) and diagnostic metadata entries.
-fn maybe_ocr_pdf_images(
-    _doc: &Document,
-) -> (Option<String>, Option<Vec<(String, MetadataValue)>>) {
+fn maybe_ocr_pdf_images(_doc: &Document) -> (Option<String>, Option<Vec<(String, MetadataValue)>>) {
     #[cfg(feature = "ocr")]
     {
         if !crate::ocr::runtime_enabled() {
@@ -830,10 +835,7 @@ fn maybe_ocr_pdf_images(
                         "ocr_status".to_string(),
                         MetadataValue::Text("no_embedded_images".into()),
                     ),
-                    (
-                        "ocr_applied".to_string(),
-                        MetadataValue::Boolean(false),
-                    ),
+                    ("ocr_applied".to_string(), MetadataValue::Boolean(false)),
                 ]),
             );
         }
@@ -953,7 +955,7 @@ mod tests {
 
     #[test]
     fn raw_scan_decodes_lzw_stream() {
-        use weezl::{encode::Encoder, BitOrder};
+        use weezl::{BitOrder, encode::Encoder};
         let content = b"BT (LZW worked) Tj ET\n";
         let compressed = Encoder::new(BitOrder::Msb, 8).encode(content).unwrap();
         let mut blob = Vec::new();
@@ -981,7 +983,9 @@ mod tests {
     #[test]
     fn looks_like_text_accepts_real_text() {
         assert!(looks_like_text("Hello PDF\nWorld"));
-        assert!(looks_like_text("The quick brown fox jumps over the lazy dog"));
+        assert!(looks_like_text(
+            "The quick brown fox jumps over the lazy dog"
+        ));
     }
 
     #[test]

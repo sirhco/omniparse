@@ -2,7 +2,7 @@
 //! EPUB, MP3). Each test is feature-gated so users can disable individual
 //! parsers without breaking the suite.
 
-use omniparse::{extract_from_bytes, Content, MetadataValue};
+use omniparse::{Content, MetadataValue, extract_from_bytes};
 
 #[cfg(feature = "markdown")]
 #[test]
@@ -78,10 +78,16 @@ fn webp_extracts_basic_dimensions() {
     use image::{DynamicImage, RgbaImage};
     let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 0, 255])));
     let mut buf = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::WebP)
-        .unwrap();
+    img.write_to(
+        &mut std::io::Cursor::new(&mut buf),
+        image::ImageFormat::WebP,
+    )
+    .unwrap();
     let result = extract_from_bytes(&buf, Some("image/webp")).unwrap();
-    assert_eq!(result.metadata.get("width"), Some(&MetadataValue::Number(8)));
+    assert_eq!(
+        result.metadata.get("width"),
+        Some(&MetadataValue::Number(8))
+    );
     assert_eq!(
         result.metadata.get("height"),
         Some(&MetadataValue::Number(8))

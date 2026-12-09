@@ -2,7 +2,7 @@
 
 use crate::core::{Content, ExtractionResult, Metadata, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, FileSizeLimits};
+use crate::utils::security::{FileSizeLimits, validate_file_size};
 use cssparser::{Parser as CssParserImpl, ParserInput, Token};
 
 /// Parser for CSS stylesheets
@@ -121,7 +121,7 @@ impl Parser for CssParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::CSS, "CSS")?;
-        
+
         // Extract raw CSS content as text
         let content = String::from_utf8_lossy(data).to_string();
 
@@ -222,8 +222,14 @@ body {
             Some(&MetadataValue::Text("base.css, theme.css".to_string()))
         );
         // The @import preludes must not be counted as selectors.
-        assert_eq!(result.metadata.get("rule_count"), Some(&MetadataValue::Number(1)));
-        assert_eq!(result.metadata.get("selector_count"), Some(&MetadataValue::Number(1)));
+        assert_eq!(
+            result.metadata.get("rule_count"),
+            Some(&MetadataValue::Number(1))
+        );
+        assert_eq!(
+            result.metadata.get("selector_count"),
+            Some(&MetadataValue::Number(1))
+        );
     }
 
     #[test]
@@ -238,9 +244,15 @@ h1, h2, h3 { color: blue; }
         let result = parser.parse(css_content.as_bytes(), "text/css").unwrap();
 
         // body / h1, h2, h3 / .container
-        assert_eq!(result.metadata.get("rule_count"), Some(&MetadataValue::Number(3)));
+        assert_eq!(
+            result.metadata.get("rule_count"),
+            Some(&MetadataValue::Number(3))
+        );
         // body, h1, h2, h3, .container
-        assert_eq!(result.metadata.get("selector_count"), Some(&MetadataValue::Number(5)));
+        assert_eq!(
+            result.metadata.get("selector_count"),
+            Some(&MetadataValue::Number(5))
+        );
     }
 
     #[test]

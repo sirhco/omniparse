@@ -6,7 +6,7 @@
 //! scan used by [`crate::ocr::recognize::FeatureRecognizer`]. For small sets
 //! (<100 prototypes) the linear scan wins.
 
-use crate::ocr::features::{FeatureVec, FEATURE_COUNT};
+use crate::ocr::features::{FEATURE_COUNT, FeatureVec};
 use crate::ocr::recognize::Prototype;
 
 /// k-d tree built from a slice of prototypes. Owns its own copy of the
@@ -87,7 +87,11 @@ fn build(entries: &mut [(FeatureVec, char)], depth: usize, nodes: &mut Vec<Node>
         return NIL;
     }
     let axis = depth % FEATURE_COUNT;
-    entries.sort_by(|a, b| a.0[axis].partial_cmp(&b.0[axis]).unwrap_or(std::cmp::Ordering::Equal));
+    entries.sort_by(|a, b| {
+        a.0[axis]
+            .partial_cmp(&b.0[axis])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let mid = entries.len() / 2;
     let features = entries[mid].0.clone();
     let label = entries[mid].1;

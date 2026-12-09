@@ -19,7 +19,7 @@ use tempfile::TempDir;
 #[test]
 fn test_cli_help_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--help")
         .assert()
         .success()
@@ -30,7 +30,7 @@ fn test_cli_help_flag() {
 #[test]
 fn test_cli_version_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--version")
         .assert()
         .success()
@@ -40,7 +40,7 @@ fn test_cli_version_flag() {
 #[test]
 fn test_cli_no_arguments() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.assert()
         .failure()
         .stderr(predicate::str::contains("required"));
@@ -49,7 +49,7 @@ fn test_cli_no_arguments() {
 #[test]
 fn test_cli_single_file_extraction() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .assert()
         .success()
@@ -60,7 +60,7 @@ fn test_cli_single_file_extraction() {
 #[test]
 fn test_cli_text_file_extraction() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     // Note: sample.txt contains a comma so may be detected as CSV
     // This test just verifies the CLI runs successfully
     cmd.arg("test_data/text/empty.txt")
@@ -73,7 +73,7 @@ fn test_cli_text_file_extraction() {
 #[test]
 fn test_cli_csv_file_extraction() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.csv")
         .assert()
         .success()
@@ -89,7 +89,7 @@ fn test_cli_csv_file_extraction() {
 #[test]
 fn test_cli_text_format_default() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .assert()
         .success()
@@ -101,7 +101,7 @@ fn test_cli_text_format_default() {
 #[test]
 fn test_cli_text_format_explicit() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--format")
         .arg("text")
         .arg("test_data/text/sample.json")
@@ -114,7 +114,7 @@ fn test_cli_text_format_explicit() {
 #[test]
 fn test_cli_json_format() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--format")
         .arg("json")
         .arg("test_data/text/sample.json")
@@ -128,7 +128,7 @@ fn test_cli_json_format() {
 #[test]
 fn test_cli_json_format_short_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-f")
         .arg("json")
         .arg("test_data/text/sample.json")
@@ -140,7 +140,7 @@ fn test_cli_json_format_short_flag() {
 #[test]
 fn test_cli_yaml_format() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--format")
         .arg("yaml")
         .arg("test_data/text/sample.json")
@@ -153,19 +153,20 @@ fn test_cli_yaml_format() {
 #[test]
 fn test_cli_json_format_valid_json() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
-    let output = cmd.arg("--format")
+
+    let output = cmd
+        .arg("--format")
         .arg("json")
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     let stdout = String::from_utf8_lossy(&output.get_output().stdout);
-    
+
     // Verify it's valid JSON
-    let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("Output should be valid JSON");
-    
+    let parsed: serde_json::Value =
+        serde_json::from_str(&stdout).expect("Output should be valid JSON");
+
     assert!(parsed.get("mime_type").is_some());
     assert!(parsed.get("metadata").is_some());
 }
@@ -177,7 +178,7 @@ fn test_cli_json_format_valid_json() {
 #[test]
 fn test_cli_metadata_only_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--metadata-only")
         .arg("test_data/text/sample.json")
         .assert()
@@ -189,7 +190,7 @@ fn test_cli_metadata_only_flag() {
 #[test]
 fn test_cli_metadata_only_short_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-m")
         .arg("test_data/text/sample.json")
         .assert()
@@ -200,18 +201,19 @@ fn test_cli_metadata_only_short_flag() {
 #[test]
 fn test_cli_metadata_only_json_format() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
-    let output = cmd.arg("--metadata-only")
+
+    let output = cmd
+        .arg("--metadata-only")
         .arg("--format")
         .arg("json")
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     let stdout = String::from_utf8_lossy(&output.get_output().stdout);
-    let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("Output should be valid JSON");
-    
+    let parsed: serde_json::Value =
+        serde_json::from_str(&stdout).expect("Output should be valid JSON");
+
     // Should have metadata but no content field
     assert!(parsed.get("metadata").is_some());
     assert!(parsed.get("content").is_none());
@@ -224,7 +226,7 @@ fn test_cli_metadata_only_json_format() {
 #[test]
 fn test_cli_detect_only_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--detect-only")
         .arg("test_data/text/sample.json")
         .assert()
@@ -237,7 +239,7 @@ fn test_cli_detect_only_flag() {
 #[test]
 fn test_cli_detect_only_short_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-d")
         .arg("test_data/text/sample.json")
         .assert()
@@ -248,18 +250,19 @@ fn test_cli_detect_only_short_flag() {
 #[test]
 fn test_cli_detect_only_json_format() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
-    let output = cmd.arg("--detect-only")
+
+    let output = cmd
+        .arg("--detect-only")
         .arg("--format")
         .arg("json")
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     let stdout = String::from_utf8_lossy(&output.get_output().stdout);
-    let parsed: serde_json::Value = serde_json::from_str(&stdout)
-        .expect("Output should be valid JSON");
-    
+    let parsed: serde_json::Value =
+        serde_json::from_str(&stdout).expect("Output should be valid JSON");
+
     assert!(parsed.get("mime_type").is_some());
     assert!(parsed.get("confidence").is_some());
     assert!(parsed.get("detected_by").is_some());
@@ -268,7 +271,7 @@ fn test_cli_detect_only_json_format() {
 #[test]
 fn test_cli_detect_only_multiple_files() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--detect-only")
         .arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
@@ -286,15 +289,15 @@ fn test_cli_detect_only_multiple_files() {
 fn test_cli_output_to_file() {
     let temp_dir = TempDir::new().unwrap();
     let output_path = temp_dir.path().join("output.txt");
-    
+
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--output")
         .arg(&output_path)
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     // Verify file was created and contains expected content
     let content = fs::read_to_string(&output_path).unwrap();
     assert!(content.contains("MIME Type:"));
@@ -305,15 +308,15 @@ fn test_cli_output_to_file() {
 fn test_cli_output_to_file_short_flag() {
     let temp_dir = TempDir::new().unwrap();
     let output_path = temp_dir.path().join("output.txt");
-    
+
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-o")
         .arg(&output_path)
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     assert!(output_path.exists());
 }
 
@@ -321,9 +324,9 @@ fn test_cli_output_to_file_short_flag() {
 fn test_cli_output_json_to_file() {
     let temp_dir = TempDir::new().unwrap();
     let output_path = temp_dir.path().join("output.json");
-    
+
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--format")
         .arg("json")
         .arg("--output")
@@ -331,11 +334,11 @@ fn test_cli_output_json_to_file() {
         .arg("test_data/text/sample.json")
         .assert()
         .success();
-    
+
     // Verify file contains valid JSON
     let content = fs::read_to_string(&output_path).unwrap();
-    let _: serde_json::Value = serde_json::from_str(&content)
-        .expect("Output file should contain valid JSON");
+    let _: serde_json::Value =
+        serde_json::from_str(&content).expect("Output file should contain valid JSON");
 }
 
 // ============================================================================
@@ -345,7 +348,7 @@ fn test_cli_output_json_to_file() {
 #[test]
 fn test_cli_verbose_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--verbose")
         .arg("test_data/text/sample.json")
         .assert()
@@ -356,7 +359,7 @@ fn test_cli_verbose_flag() {
 #[test]
 fn test_cli_verbose_short_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-v")
         .arg("test_data/text/sample.json")
         .assert()
@@ -367,7 +370,7 @@ fn test_cli_verbose_short_flag() {
 #[test]
 fn test_cli_verbose_with_multiple_files() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--verbose")
         .arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
@@ -383,7 +386,7 @@ fn test_cli_verbose_with_multiple_files() {
 #[test]
 fn test_cli_multiple_files() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
         .arg("test_data/text/empty.txt")
@@ -397,7 +400,7 @@ fn test_cli_multiple_files() {
 #[test]
 fn test_cli_batch_with_file_separators() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
         .assert()
@@ -409,16 +412,17 @@ fn test_cli_batch_with_file_separators() {
 #[test]
 fn test_cli_batch_json_format() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
-    let output = cmd.arg("--format")
+
+    let output = cmd
+        .arg("--format")
         .arg("json")
         .arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
         .assert()
         .success();
-    
+
     let stdout = String::from_utf8_lossy(&output.get_output().stdout);
-    
+
     // Should contain multiple JSON objects
     assert!(stdout.contains("application/json"));
     assert!(stdout.contains("text/csv"));
@@ -427,23 +431,23 @@ fn test_cli_batch_json_format() {
 #[test]
 fn test_cli_batch_with_errors() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .arg("nonexistent_file.txt")
         .arg("test_data/text/sample.csv")
         .assert()
-        .success()  // Should succeed overall even with one error
+        .success() // Should succeed overall even with one error
         .stderr(predicate::str::contains("Error processing"));
 }
 
 #[test]
 fn test_cli_batch_all_errors() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("nonexistent1.txt")
         .arg("nonexistent2.txt")
         .assert()
-        .failure()  // Should fail if all files fail
+        .failure() // Should fail if all files fail
         .stderr(predicate::str::contains("Error"));
 }
 
@@ -454,7 +458,7 @@ fn test_cli_batch_all_errors() {
 #[test]
 fn test_cli_parallel_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--parallel")
         .arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
@@ -468,7 +472,7 @@ fn test_cli_parallel_flag() {
 #[test]
 fn test_cli_parallel_short_flag() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("-p")
         .arg("test_data/text/sample.json")
         .arg("test_data/text/sample.csv")
@@ -479,7 +483,7 @@ fn test_cli_parallel_short_flag() {
 #[test]
 fn test_cli_parallel_with_verbose() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--parallel")
         .arg("--verbose")
         .arg("test_data/text/sample.json")
@@ -493,7 +497,7 @@ fn test_cli_parallel_with_verbose() {
 #[test]
 fn test_cli_parallel_single_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     // Parallel flag with single file should still work (just not parallel)
     cmd.arg("--parallel")
         .arg("test_data/text/sample.json")
@@ -508,7 +512,7 @@ fn test_cli_parallel_single_file() {
 #[test]
 fn test_cli_nonexistent_file_error() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("nonexistent_file.txt")
         .assert()
         .failure()
@@ -519,7 +523,7 @@ fn test_cli_nonexistent_file_error() {
 #[test]
 fn test_cli_invalid_json_error() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/invalid.json")
         .assert()
         .failure()
@@ -529,7 +533,7 @@ fn test_cli_invalid_json_error() {
 #[test]
 fn test_cli_error_message_to_stderr() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("nonexistent_file.txt")
         .assert()
         .failure()
@@ -540,7 +544,7 @@ fn test_cli_error_message_to_stderr() {
 #[test]
 fn test_cli_invalid_format_option() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--format")
         .arg("invalid_format")
         .arg("test_data/text/sample.json")
@@ -552,7 +556,7 @@ fn test_cli_invalid_format_option() {
 #[test]
 fn test_cli_corrupted_file_error() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     // Empty PDF should cause an error
     cmd.arg("test_data/document/empty.pdf")
         .assert()
@@ -567,7 +571,7 @@ fn test_cli_corrupted_file_error() {
 #[test]
 fn test_cli_metadata_only_with_json() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--metadata-only")
         .arg("--format")
         .arg("json")
@@ -580,7 +584,7 @@ fn test_cli_metadata_only_with_json() {
 #[test]
 fn test_cli_detect_only_with_yaml() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--detect-only")
         .arg("--format")
         .arg("yaml")
@@ -594,9 +598,9 @@ fn test_cli_detect_only_with_yaml() {
 fn test_cli_verbose_with_output_file() {
     let temp_dir = TempDir::new().unwrap();
     let output_path = temp_dir.path().join("output.txt");
-    
+
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--verbose")
         .arg("--output")
         .arg(&output_path)
@@ -604,14 +608,14 @@ fn test_cli_verbose_with_output_file() {
         .assert()
         .success()
         .stderr(predicate::str::contains("Processing:"));
-    
+
     assert!(output_path.exists());
 }
 
 #[test]
 fn test_cli_parallel_with_json_output() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--parallel")
         .arg("--format")
         .arg("json")
@@ -626,9 +630,9 @@ fn test_cli_parallel_with_json_output() {
 fn test_cli_all_flags_combined() {
     let temp_dir = TempDir::new().unwrap();
     let output_path = temp_dir.path().join("output.json");
-    
+
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("--verbose")
         .arg("--metadata-only")
         .arg("--format")
@@ -639,7 +643,7 @@ fn test_cli_all_flags_combined() {
         .assert()
         .success()
         .stderr(predicate::str::contains("Processing:"));
-    
+
     let content = fs::read_to_string(&output_path).unwrap();
     let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
     assert!(parsed.get("metadata").is_some());
@@ -653,7 +657,7 @@ fn test_cli_all_flags_combined() {
 #[test]
 fn test_cli_docx_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/document/sample.docx")
         .assert()
         .success()
@@ -663,7 +667,7 @@ fn test_cli_docx_file() {
 #[test]
 fn test_cli_tar_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/archive/sample.tar")
         .assert()
         .success()
@@ -673,16 +677,15 @@ fn test_cli_tar_file() {
 #[test]
 fn test_cli_xml_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     // XML may succeed or fail depending on detection
-    let _ = cmd.arg("test_data/text/sample.xml")
-        .assert();
+    let _ = cmd.arg("test_data/text/sample.xml").assert();
 }
 
 #[test]
 fn test_cli_mixed_file_types() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/sample.json")
         .arg("test_data/document/sample.docx")
         .arg("test_data/archive/sample.tar")
@@ -698,7 +701,7 @@ fn test_cli_mixed_file_types() {
 #[test]
 fn test_cli_empty_text_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/empty.txt")
         .assert()
         .success()
@@ -708,7 +711,7 @@ fn test_cli_empty_text_file() {
 #[test]
 fn test_cli_minimal_json_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     cmd.arg("test_data/text/minimal.json")
         .assert()
         .success()
@@ -718,9 +721,8 @@ fn test_cli_minimal_json_file() {
 #[test]
 fn test_cli_minimal_csv_file() {
     let mut cmd = Command::cargo_bin("omniparse").unwrap();
-    
+
     // Minimal CSV may fail parsing if it's too minimal
     // Just verify it doesn't panic
-    let _ = cmd.arg("test_data/text/minimal.csv")
-        .assert();
+    let _ = cmd.arg("test_data/text/minimal.csv").assert();
 }

@@ -1,11 +1,14 @@
 //! Type detection implementation
 
-use std::path::Path;
+use super::confidence::calculate_confidence;
+use super::magic::{
+    MagicPattern, detect_ole2_type, detect_openxml_type, detect_zip_container_type,
+    get_magic_patterns,
+};
+use crate::core::Result;
 use std::fs::File;
 use std::io::Read;
-use crate::core::Result;
-use super::magic::{MagicPattern, get_magic_patterns, detect_openxml_type, detect_ole2_type, detect_zip_container_type};
-use super::confidence::calculate_confidence;
+use std::path::Path;
 
 /// Detection method used to identify file type
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,7 +87,7 @@ impl TypeDetector {
             magic_patterns: get_magic_patterns(),
         }
     }
-    
+
     /// Detect file type from bytes
     pub fn detect_from_bytes(&self, data: &[u8]) -> DetectionResult {
         // Check for OpenXML formats first (XLSX, PPTX, DOCX, etc.)
@@ -98,7 +101,7 @@ impl TypeDetector {
                 };
             }
         }
-        
+
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
         if data.len() >= 8 && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
@@ -110,7 +113,7 @@ impl TypeDetector {
                 };
             }
         }
-        
+
         // Try magic bytes
         if let Some((mime_type, confidence)) = self.check_magic_bytes(data) {
             return DetectionResult {
@@ -119,7 +122,7 @@ impl TypeDetector {
                 detected_by: DetectionMethod::MagicBytes,
             };
         }
-        
+
         // Try content analysis
         if let Some((mime_type, confidence)) = self.analyze_content(data) {
             return DetectionResult {
@@ -128,7 +131,7 @@ impl TypeDetector {
                 detected_by: DetectionMethod::ContentAnalysis,
             };
         }
-        
+
         // Unknown type
         DetectionResult {
             mime_type: "application/octet-stream".to_string(),
@@ -136,7 +139,7 @@ impl TypeDetector {
             detected_by: DetectionMethod::Unknown,
         }
     }
-    
+
     /// Detect file type from a file path
     pub fn detect_from_path(&self, path: &Path) -> Result<DetectionResult> {
         // Read first 8KB for magic byte detection
@@ -144,7 +147,7 @@ impl TypeDetector {
         let mut buffer = vec![0u8; DETECTION_SAMPLE_SIZE];
         let bytes_read = file.read(&mut buffer)?;
         buffer.truncate(bytes_read);
-        
+
         // Check for OpenXML formats first (XLSX, PPTX, DOCX, etc.)
         // This needs to be done before generic ZIP detection
         if buffer.len() >= 4 && &buffer[0..4] == b"PK\x03\x04" {
@@ -159,7 +162,7 @@ impl TypeDetector {
                 });
             }
         }
-        
+
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
         if buffer.len() >= 8 && &buffer[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
@@ -171,7 +174,7 @@ impl TypeDetector {
                 });
             }
         }
-        
+
         // Try magic bytes
         if let Some((mime_type, confidence)) = self.check_magic_bytes(&buffer) {
             if let Some(refined) = self.refine_generic_zip(&mime_type, path) {
@@ -183,7 +186,7 @@ impl TypeDetector {
                 detected_by: DetectionMethod::MagicBytes,
             });
         }
-        
+
         // Try content analysis
         if let Some((mime_type, confidence)) = self.analyze_content(&buffer) {
             if let Some(refined) = self.refine_plain_text(&mime_type, path) {
@@ -195,7 +198,7 @@ impl TypeDetector {
                 detected_by: DetectionMethod::ContentAnalysis,
             });
         }
-        
+
         // Try extension as fallback
         if let Some((mime_type, confidence)) = self.detect_from_extension(path) {
             return Ok(DetectionResult {
@@ -204,7 +207,7 @@ impl TypeDetector {
                 detected_by: DetectionMethod::Extension,
             });
         }
-        
+
         // Unknown type
         Ok(DetectionResult {
             mime_type: "application/octet-stream".to_string(),
@@ -212,7 +215,7 @@ impl TypeDetector {
             detected_by: DetectionMethod::Unknown,
         })
     }
-    
+
     /// Check magic bytes against known patterns
     fn check_magic_bytes(&self, data: &[u8]) -> Option<(String, f32)> {
         for pattern in &self.magic_patterns {
@@ -223,23 +226,24 @@ impl TypeDetector {
         }
         None
     }
-    
+
     /// Analyze content using heuristics
     fn analyze_content(&self, data: &[u8]) -> Option<(String, f32)> {
         if data.is_empty() {
             return None;
         }
-        
+
         // Check if content is valid UTF-8 text
         if let Ok(text) = std::str::from_utf8(data) {
             // Check for JSON-like content
             let trimmed = text.trim();
-            if (trimmed.starts_with('{') && trimmed.ends_with('}')) ||
-               (trimmed.starts_with('[') && trimmed.ends_with(']')) {
+            if (trimmed.starts_with('{') && trimmed.ends_with('}'))
+                || (trimmed.starts_with('[') && trimmed.ends_with(']'))
+            {
                 let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
                 return Some(("application/json".to_string(), confidence));
             }
-            
+
             // Check for XML-like content
             if trimmed.starts_with('<') && trimmed.contains('>') {
                 let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
@@ -252,57 +256,72 @@ impl TypeDetector {
                 }
                 return Some(("text/xml".to_string(), confidence));
             }
-            
+
             // Check for CSS-like content
             if self.looks_like_css(text) {
                 // CSS detection has lower confidence (0.6) as specified in requirements
                 return Some(("text/css".to_string(), 0.6));
             }
-            
+
             // Check for CSV-like content
             if looks_like_delimited(text, data.len() >= DETECTION_SAMPLE_SIZE) {
                 let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
                 return Some(("text/csv".to_string(), confidence));
             }
-            
+
             // Default to plain text
             let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
             return Some(("text/plain".to_string(), confidence));
         }
-        
+
         None
     }
-    
+
     /// Check if content looks like CSS
     fn looks_like_css(&self, text: &str) -> bool {
         let trimmed = text.trim();
-        
+
         // Empty or very short content is unlikely to be CSS
         if trimmed.len() < 10 {
             return false;
         }
-        
+
         // Count CSS-like patterns
         let mut css_indicators = 0;
-        
+
         // Check for CSS selectors and rules (e.g., "selector { property: value; }")
         if trimmed.contains('{') && trimmed.contains('}') && trimmed.contains(':') {
             css_indicators += 1;
         }
-        
+
         // Check for common CSS at-rules
-        let at_rules = ["@import", "@media", "@charset", "@font-face", "@keyframes", "@supports"];
+        let at_rules = [
+            "@import",
+            "@media",
+            "@charset",
+            "@font-face",
+            "@keyframes",
+            "@supports",
+        ];
         for at_rule in &at_rules {
             if trimmed.contains(at_rule) {
                 css_indicators += 1;
                 break;
             }
         }
-        
+
         // Check for common CSS properties
         let common_properties = [
-            "color:", "background:", "margin:", "padding:", "font-",
-            "border:", "width:", "height:", "display:", "position:"
+            "color:",
+            "background:",
+            "margin:",
+            "padding:",
+            "font-",
+            "border:",
+            "width:",
+            "height:",
+            "display:",
+            "position:",
         ];
         for prop in &common_properties {
             if trimmed.contains(prop) {
@@ -310,16 +329,16 @@ impl TypeDetector {
                 break;
             }
         }
-        
+
         // Check for semicolons (common in CSS)
         if trimmed.contains(';') {
             css_indicators += 1;
         }
-        
+
         // Require at least 2 indicators to consider it CSS
         css_indicators >= 2
     }
-    
+
     /// A ZIP that isn't recognisably OpenXML, OpenDocument or EPUB is
     /// labelled `application/zip`. If its name says it is one of those
     /// formats, trust the name, so the matching parser reports what is wrong
@@ -372,7 +391,7 @@ impl TypeDetector {
     /// Detect from file extension as fallback
     fn detect_from_extension(&self, path: &Path) -> Option<(String, f32)> {
         let extension = path.extension()?.to_str()?.to_lowercase();
-        
+
         let mime_type = match extension.as_str() {
             // Documents
             "pdf" => "application/pdf",
@@ -380,17 +399,17 @@ impl TypeDetector {
             "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "odt" => "application/vnd.oasis.opendocument.text",
             "rtf" => "application/rtf",
-            
+
             // Spreadsheets
             "xls" => "application/vnd.ms-excel",
             "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "ods" => "application/vnd.oasis.opendocument.spreadsheet",
-            
+
             // Presentations
             "ppt" => "application/vnd.ms-powerpoint",
             "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "odp" => "application/vnd.oasis.opendocument.presentation",
-            
+
             // Images
             "jpg" | "jpeg" => "image/jpeg",
             "png" => "image/png",
@@ -400,7 +419,7 @@ impl TypeDetector {
             "webp" => "image/webp",
             "svg" => "image/svg+xml",
             "ico" => "image/x-icon",
-            
+
             // Archives
             "zip" => "application/zip",
             "tar" => "application/x-tar",
@@ -409,7 +428,7 @@ impl TypeDetector {
             "7z" => "application/x-7z-compressed",
             "rar" => "application/x-rar-compressed",
             "xz" => "application/x-xz",
-            
+
             // Text
             "txt" => "text/plain",
             "csv" => "text/csv",
@@ -419,24 +438,24 @@ impl TypeDetector {
             "css" => "text/css",
             "md" | "markdown" => "text/markdown",
             "epub" => "application/epub+zip",
-            
+
             // Audio
             "mp3" => "audio/mpeg",
             "wav" => "audio/wav",
             "flac" => "audio/x-flac",
             "ogg" => "audio/ogg",
             "m4a" => "audio/x-m4a",
-            
+
             // Video
             "mp4" => "video/mp4",
             "avi" => "video/x-msvideo",
             "mkv" => "video/x-matroska",
             "webm" => "video/webm",
             "mov" => "video/quicktime",
-            
+
             _ => return None,
         };
-        
+
         let confidence = calculate_confidence(DetectionMethod::Extension);
         Some((mime_type.to_string(), confidence))
     }
@@ -461,7 +480,7 @@ impl Detector for TypeDetector {
                 };
             }
         }
-        
+
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
         if data.len() >= 8 && &data[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" {
@@ -473,7 +492,7 @@ impl Detector for TypeDetector {
                 };
             }
         }
-        
+
         // Try magic bytes
         if let Some((mime_type, confidence)) = self.check_magic_bytes(data) {
             if let Some(refined) =
@@ -487,7 +506,7 @@ impl Detector for TypeDetector {
                 detected_by: DetectionMethod::MagicBytes,
             };
         }
-        
+
         // Try content analysis
         if let Some((mime_type, confidence)) = self.analyze_content(data) {
             if let Some(refined) =
@@ -513,7 +532,7 @@ impl Detector for TypeDetector {
                 };
             }
         }
-        
+
         // Unknown type
         DetectionResult {
             mime_type: "application/octet-stream".to_string(),

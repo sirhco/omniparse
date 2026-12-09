@@ -25,7 +25,7 @@
 #[cfg(feature = "ocr-train")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use omniparse::ocr::prototypes::save_prototypes_json;
-    use omniparse::ocr::train::{train_multifont_multiscale_from_paths, DEFAULT_CHAR_SET};
+    use omniparse::ocr::train::{DEFAULT_CHAR_SET, train_multifont_multiscale_from_paths};
 
     let mut args = std::env::args().skip(1);
     let fonts_arg = args.next().ok_or(

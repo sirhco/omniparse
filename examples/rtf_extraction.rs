@@ -8,22 +8,25 @@
 //! cargo run --example rtf_extraction
 //! ```
 
-use omniparse::{extract_from_path, Content};
+use omniparse::{Content, extract_from_path};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let file_path = "test_data/text/sample.rtf";
-    
+
     println!("📄 RTF Extraction Example");
     println!("{}", "=".repeat(60));
     println!("Extracting from: {}\n", file_path);
-    
+
     // Extract content from RTF file
     let result = extract_from_path(file_path)?;
-    
+
     // Display detection info
     println!("📄 MIME Type: {}", result.mime_type);
-    println!("🎯 Confidence: {:.2}%\n", result.detection_confidence * 100.0);
-    
+    println!(
+        "🎯 Confidence: {:.2}%\n",
+        result.detection_confidence * 100.0
+    );
+
     // Display RTF-specific metadata
     println!("📋 RTF Metadata:");
     if let Some(rtf_version) = result.metadata.get("rtf_version") {
@@ -41,13 +44,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(creation_date) = result.metadata.get("creation_date") {
         println!("  • Creation Date: {:?}", creation_date);
     }
-    
+
     // Display extracted plain text
     println!("\n📝 Extracted Plain Text:");
     match result.content {
         Content::Text(text) => {
             let preview = if text.len() > 500 {
-                format!("{}...\n(truncated, {} total characters)", &text[..500], text.len())
+                format!(
+                    "{}...\n(truncated, {} total characters)",
+                    &text[..500],
+                    text.len()
+                )
             } else {
                 text
             };
@@ -55,10 +62,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => println!("  [No text content]"),
     }
-    
+
     println!("\n{}", "=".repeat(60));
     println!("✅ RTF extraction complete!");
     println!("\nNote: All RTF control words have been stripped to produce plain text.");
-    
+
     Ok(())
 }

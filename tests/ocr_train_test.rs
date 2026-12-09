@@ -2,10 +2,10 @@
 
 #![cfg(feature = "ocr-train")]
 
-use omniparse::ocr::recognize::{FeatureRecognizer, Recognizer};
-use omniparse::ocr::layout::TextRegion;
-use omniparse::ocr::train::{rasterize_glyph, train_from_ttf_bytes};
 use ab_glyph::FontRef;
+use omniparse::ocr::layout::TextRegion;
+use omniparse::ocr::recognize::{FeatureRecognizer, Recognizer};
+use omniparse::ocr::train::{rasterize_glyph, train_from_ttf_bytes};
 
 const FONT_PATHS: &[&str] = &[
     "/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -35,7 +35,9 @@ fn rasterize_returns_non_empty_image_for_visible_glyph() {
 
 #[test]
 fn rasterize_skips_whitespace() {
-    let Some(font_bytes) = load_system_font() else { return };
+    let Some(font_bytes) = load_system_font() else {
+        return;
+    };
     let font = FontRef::try_from_slice(&font_bytes).unwrap();
     // Space has no outline — helper should return None rather than an empty image.
     assert!(rasterize_glyph(&font, ' ', 48.0).is_none());
@@ -44,7 +46,9 @@ fn rasterize_skips_whitespace() {
 #[test]
 fn multiscale_concatenates_prototype_sets() {
     use omniparse::ocr::train::train_multiscale;
-    let Some(font_bytes) = load_system_font() else { return };
+    let Some(font_bytes) = load_system_font() else {
+        return;
+    };
     let chars = "ABC";
     let sizes = [24.0f32, 48.0, 96.0];
     let protos = train_multiscale(&font_bytes, chars, &sizes).unwrap();
@@ -54,7 +58,9 @@ fn multiscale_concatenates_prototype_sets() {
 
 #[test]
 fn train_then_recognize_same_glyph_returns_training_label() {
-    let Some(font_bytes) = load_system_font() else { return };
+    let Some(font_bytes) = load_system_font() else {
+        return;
+    };
     let chars = "HELLO";
     let px = 48.0;
     let protos = train_from_ttf_bytes(&font_bytes, chars, px).expect("train");

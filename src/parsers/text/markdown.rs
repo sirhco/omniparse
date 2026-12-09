@@ -111,10 +111,16 @@ fn walk_events(source: &str) -> (Option<String>, Metadata, String) {
         }
     }
     if link_count > 0 {
-        metadata.insert("link_count".into(), MetadataValue::Number(link_count as i64));
+        metadata.insert(
+            "link_count".into(),
+            MetadataValue::Number(link_count as i64),
+        );
     }
     if image_count > 0 {
-        metadata.insert("image_count".into(), MetadataValue::Number(image_count as i64));
+        metadata.insert(
+            "image_count".into(),
+            MetadataValue::Number(image_count as i64),
+        );
     }
     if code_block_count > 0 {
         metadata.insert(

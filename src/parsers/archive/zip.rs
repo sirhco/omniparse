@@ -44,7 +44,7 @@ impl Parser for ZipParser {
     fn supported_types(&self) -> &[&str] {
         &["application/zip", "application/x-zip-compressed"]
     }
-    
+
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         let cursor = Cursor::new(data);
         let mut archive = ZipArchive::new(cursor)
@@ -70,10 +70,22 @@ impl Parser for ZipParser {
         };
 
         let mut metadata = Metadata::new();
-        metadata.insert("file_count".to_string(), MetadataValue::Number(file_count as i64));
-        metadata.insert("total_size".to_string(), MetadataValue::Number(summary.total_size as i64));
-        metadata.insert("compressed_size".to_string(), MetadataValue::Number(summary.compressed_size as i64));
-        metadata.insert("compression_ratio".to_string(), MetadataValue::Float(compression_ratio));
+        metadata.insert(
+            "file_count".to_string(),
+            MetadataValue::Number(file_count as i64),
+        );
+        metadata.insert(
+            "total_size".to_string(),
+            MetadataValue::Number(summary.total_size as i64),
+        );
+        metadata.insert(
+            "compressed_size".to_string(),
+            MetadataValue::Number(summary.compressed_size as i64),
+        );
+        metadata.insert(
+            "compression_ratio".to_string(),
+            MetadataValue::Float(compression_ratio),
+        );
         metadata.insert(
             "contains_unsafe_paths".to_string(),
             MetadataValue::Boolean(summary.contains_unsafe_paths),
@@ -90,7 +102,7 @@ impl Parser for ZipParser {
             detection_confidence: 0.0,
         })
     }
-    
+
     fn name(&self) -> &str {
         "ZipParser"
     }

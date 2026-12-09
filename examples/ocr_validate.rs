@@ -21,9 +21,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
     use image::{DynamicImage, GrayImage, Luma};
     use omniparse::ocr::{
-        recognize::FeatureRecognizer,
-        train::{train_from_ttf_bytes, DEFAULT_CHAR_SET},
         OcrEngine, OcrEngineBuilder,
+        recognize::FeatureRecognizer,
+        train::{DEFAULT_CHAR_SET, train_from_ttf_bytes},
     };
 
     let mut args = std::env::args().skip(1);
@@ -31,10 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .next()
         .unwrap_or_else(|| "/System/Library/Fonts/Supplemental/Arial.ttf".into());
     let target_text = args.next().unwrap_or_else(|| "ABC123".into());
-    let px_size: f32 = args
-        .next()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(48.0);
+    let px_size: f32 = args.next().and_then(|v| v.parse().ok()).unwrap_or(48.0);
 
     let font_bytes = std::fs::read(&font_path)?;
     let font = FontRef::try_from_slice(&font_bytes)?;
@@ -48,12 +45,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scaled = font.as_scaled(PxScale::from(px_size));
     let mut pen_x = 20i32;
     let pen_y = (scaled.ascent().ceil() as i32) + 20;
-    let canvas_w: u32 = 20 + target_text
-        .chars()
-        .map(|c| scaled.h_advance(scaled.scaled_glyph(c).id).ceil() as u32)
-        .sum::<u32>()
+    let canvas_w: u32 = 20
+        + target_text
+            .chars()
+            .map(|c| scaled.h_advance(scaled.scaled_glyph(c).id).ceil() as u32)
+            .sum::<u32>()
         + 20;
-    let canvas_h: u32 = (scaled.ascent().ceil() as i32 - scaled.descent().floor() as i32) as u32 + 40;
+    let canvas_h: u32 =
+        (scaled.ascent().ceil() as i32 - scaled.descent().floor() as i32) as u32 + 40;
     let mut img = GrayImage::from_pixel(canvas_w, canvas_h, Luma([255]));
     for ch in target_text.chars() {
         let glyph = scaled.scaled_glyph(ch);

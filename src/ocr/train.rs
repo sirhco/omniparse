@@ -148,10 +148,7 @@ pub fn train_multifont_multiscale(
         for &px in px_sizes {
             match train_from_ttf_bytes(bytes, chars, px) {
                 Ok(mut set) => out.append(&mut set),
-                Err(e) => eprintln!(
-                    "omniparse: skipping font '{}' @ {}px: {}",
-                    name, px, e
-                ),
+                Err(e) => eprintln!("omniparse: skipping font '{}' @ {}px: {}", name, px, e),
             }
         }
     }

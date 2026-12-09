@@ -110,8 +110,7 @@ fn mser_pass(img: &GrayImage, cfg: &MserConfig, invert: bool) -> Vec<TextRegion>
     struct Entry {
         bboxes: Vec<(u32, u32, u32, u32, u32)>, // (threshold, x0, y0, x1, y1)
     }
-    let mut table: std::collections::HashMap<(u32, u32), Entry> =
-        std::collections::HashMap::new();
+    let mut table: std::collections::HashMap<(u32, u32), Entry> = std::collections::HashMap::new();
 
     let mut t = cfg.delta;
     while t <= 255u32.saturating_sub(cfg.delta) {
@@ -167,9 +166,7 @@ fn mser_pass(img: &GrayImage, cfg: &MserConfig, invert: bool) -> Vec<TextRegion>
                 continue;
             }
             let entry = table.entry(b.seed).or_default();
-            entry
-                .bboxes
-                .push((t, b.x0, b.y0, b.x1, b.y1));
+            entry.bboxes.push((t, b.x0, b.y0, b.x1, b.y1));
         }
 
         t += cfg.delta;

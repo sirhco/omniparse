@@ -19,50 +19,52 @@ use omniparse::extract_from_path_async;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Async Extraction Example");
     println!("{}", "=".repeat(60));
-    
+
     // List of files to process asynchronously
     let files = vec![
         "test_data/text/sample.txt",
         "test_data/text/sample.json",
         "test_data/document/sample.pdf",
     ];
-    
+
     println!("Processing {} files asynchronously...\n", files.len());
-    
+
     // Process files concurrently using tokio::join!
-    let results = futures::future::join_all(
-        files.iter().map(|file| async move {
-            let path = *file;
-            println!("🔄 Starting extraction: {}", path);
-            
-            match extract_from_path_async(path).await {
-                Ok(result) => {
-                    println!("  ✅ Completed: {} → {}", path, result.mime_type);
-                    Ok((path, result))
-                }
-                Err(e) => {
-                    println!("  ❌ Failed: {} → {}", path, e);
-                    Err((path, e))
-                }
+    let results = futures::future::join_all(files.iter().map(|file| async move {
+        let path = *file;
+        println!("🔄 Starting extraction: {}", path);
+
+        match extract_from_path_async(path).await {
+            Ok(result) => {
+                println!("  ✅ Completed: {} → {}", path, result.mime_type);
+                Ok((path, result))
             }
-        })
-    ).await;
-    
+            Err(e) => {
+                println!("  ❌ Failed: {} → {}", path, e);
+                Err((path, e))
+            }
+        }
+    }))
+    .await;
+
     // Display summary
     println!("\n{}", "=".repeat(60));
     println!("📊 Results Summary:\n");
-    
+
     let mut success_count = 0;
     let mut error_count = 0;
-    
+
     for result in results {
         match result {
             Ok((path, extraction)) => {
                 success_count += 1;
                 println!("✅ {}", path);
                 println!("   MIME Type: {}", extraction.mime_type);
-                println!("   Confidence: {:.0}%", extraction.detection_confidence * 100.0);
-                
+                println!(
+                    "   Confidence: {:.0}%",
+                    extraction.detection_confidence * 100.0
+                );
+
                 // Show a preview of the content
                 match extraction.content {
                     omniparse::Content::Text(text) => {
@@ -88,10 +90,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    
+
     println!("{}", "=".repeat(60));
     println!("Total: {} succeeded, {} failed", success_count, error_count);
-    
+
     Ok(())
 }
 

@@ -23,8 +23,14 @@ impl Parser for JpegParser {
             .map_err(|e| Error::ParseError(format!("Failed to decode JPEG: {}", e)))?;
 
         let mut metadata = Metadata::new();
-        metadata.insert("width".to_string(), MetadataValue::Number(img.width() as i64));
-        metadata.insert("height".to_string(), MetadataValue::Number(img.height() as i64));
+        metadata.insert(
+            "width".to_string(),
+            MetadataValue::Number(img.width() as i64),
+        );
+        metadata.insert(
+            "height".to_string(),
+            MetadataValue::Number(img.height() as i64),
+        );
         metadata.insert(
             "color_type".to_string(),
             MetadataValue::Text(format!("{:?}", img.color())),

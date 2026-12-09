@@ -13,19 +13,23 @@ use std::sync::Mutex;
 /// multiple threads.
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 use omniparse::ocr::{
-    features::{extract, FEATURE_COUNT},
+    OcrEngine, OcrEngineBuilder,
+    features::{FEATURE_COUNT, extract},
     layout::{ConnectedComponentAnalyzer, LayoutAnalyzer, TextRegion, WholeImageAnalyzer},
     postprocess::{NoopCorrector, PostProcessor, SymspellCorrector},
     preprocess::{ImageprocPreprocessor, PreprocessConfig, Preprocessor},
     recognize::{FeatureRecognizer, Prototype, Recognizer},
-    OcrEngine, OcrEngineBuilder,
 };
 
 // ---------- Preprocess stage ----------
 
 #[test]
 fn preprocess_produces_grayscale_output() {
-    let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(16, 16, image::Rgba([120, 60, 200, 255])));
+    let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+        16,
+        16,
+        image::Rgba([120, 60, 200, 255]),
+    ));
     let pre = ImageprocPreprocessor::new();
     let out = pre.process(img).expect("preprocess");
     assert_eq!(out.dimensions(), (16, 16));
@@ -33,7 +37,9 @@ fn preprocess_produces_grayscale_output() {
 
 #[test]
 fn sauvola_binarizes_gradient_background() {
-    use omniparse::ocr::preprocess::{sauvola, BinarizeMode, PreprocessConfig, ImageprocPreprocessor};
+    use omniparse::ocr::preprocess::{
+        BinarizeMode, ImageprocPreprocessor, PreprocessConfig, sauvola,
+    };
     // Gradient background with a uniform dark bar — Otsu would pick one
     // global threshold and clip the bar differently depending on gradient;
     // Sauvola should segment the bar cleanly.
@@ -60,8 +66,12 @@ fn sauvola_binarizes_gradient_background() {
         for x in 0..w {
             let is_ink = bin.get_pixel(x, y)[0] < 128;
             let in_bar = (10..20).contains(&y) && (8..56).contains(&x);
-            if is_ink && in_bar { ink_in += 1; }
-            if is_ink && !in_bar { ink_out += 1; }
+            if is_ink && in_bar {
+                ink_in += 1;
+            }
+            if is_ink && !in_bar {
+                ink_out += 1;
+            }
         }
     }
     assert!(ink_in > 100, "expected ink inside bar, got {ink_in}");
@@ -72,7 +82,11 @@ fn sauvola_binarizes_gradient_background() {
 
     // Also exercise through the Preprocessor trait wiring.
     let pre = ImageprocPreprocessor::with_config(PreprocessConfig {
-        binarize: BinarizeMode::Sauvola { window: 15, k: 0.2, r: 128.0 },
+        binarize: BinarizeMode::Sauvola {
+            window: 15,
+            k: 0.2,
+            r: 128.0,
+        },
         despeckle_radius: 0,
         deskew: false,
         ..Default::default()
@@ -286,7 +300,9 @@ fn engine_runs_end_to_end_with_custom_recognizer() {
     let engine: OcrEngine = OcrEngineBuilder::default()
         .recognizer(FeatureRecognizer::new(protos))
         .build();
-    let out = engine.recognize(DynamicImage::ImageRgba8(img)).expect("ocr");
+    let out = engine
+        .recognize(DynamicImage::ImageRgba8(img))
+        .expect("ocr");
     assert!(out.text.contains('X'), "expected 'X' in {:?}", out.text);
     assert!(out.mean_confidence > 0.0);
 }
@@ -294,14 +310,12 @@ fn engine_runs_end_to_end_with_custom_recognizer() {
 #[test]
 fn engine_renders_two_lines_with_newline_and_word_spaces() {
     use image::{DynamicImage, RgbaImage};
-    use omniparse::ocr::{prototypes::BUNDLED_GLYPHS, OcrEngine};
+    use omniparse::ocr::{OcrEngine, prototypes::BUNDLED_GLYPHS};
 
     // Build a canvas with three glyphs arranged "H H" on line 1 and "I" on
     // line 2. Large margins + 4× scale so preprocess doesn't erode strokes
     // and CCA's max_height_fraction accepts each glyph.
-    let find = |ch: char| {
-        BUNDLED_GLYPHS.iter().find(|(c, _)| *c == ch).unwrap().1
-    };
+    let find = |ch: char| BUNDLED_GLYPHS.iter().find(|(c, _)| *c == ch).unwrap().1;
     let scale: u32 = 4;
     let gap: u32 = 60; // big gap = word boundary
     let line_gap: u32 = 80;
@@ -314,7 +328,11 @@ fn engine_renders_two_lines_with_newline_and_word_spaces() {
 
     let mut img = RgbaImage::from_pixel(canvas_w, canvas_h, image::Rgba([255, 255, 255, 255]));
     let draw_glyph = |img: &mut RgbaImage, art: &str, ox: u32, oy: u32| {
-        let rows: Vec<&str> = art.lines().map(str::trim_end).filter(|r| !r.is_empty()).collect();
+        let rows: Vec<&str> = art
+            .lines()
+            .map(str::trim_end)
+            .filter(|r| !r.is_empty())
+            .collect();
         for (y, row) in rows.iter().enumerate() {
             for (x, ch) in row.chars().enumerate() {
                 if ch == '#' {
@@ -369,7 +387,7 @@ fn engine_renders_two_lines_with_newline_and_word_spaces() {
 
 #[test]
 fn script_detection_identifies_latin_and_cyrillic() {
-    use omniparse::ocr::script::{dominant_script, Script};
+    use omniparse::ocr::script::{Script, dominant_script};
     assert_eq!(dominant_script("hello world"), Some(Script::Latin));
     assert_eq!(dominant_script("Привет мир"), Some(Script::Cyrillic));
     // Mixed with digits — digits ignored, Latin wins.
@@ -425,11 +443,17 @@ fn ocr_cache_caches_identical_input() {
     assert!(cache.get(&key).is_none());
     cache.put(
         key,
-        OcrAttemptSnapshot::NoTextFound { mean_confidence: 0.42, regions: 3 },
+        OcrAttemptSnapshot::NoTextFound {
+            mean_confidence: 0.42,
+            regions: 3,
+        },
     );
     let hit = cache.get(&key).expect("should hit");
     match hit {
-        OcrAttemptSnapshot::NoTextFound { mean_confidence, regions } => {
+        OcrAttemptSnapshot::NoTextFound {
+            mean_confidence,
+            regions,
+        } => {
             assert!((mean_confidence - 0.42).abs() < 1e-6);
             assert_eq!(regions, 3);
         }
@@ -479,7 +503,12 @@ fn scale_normalize_keeps_high_confidence_across_sizes() {
             query_img.put_pixel(x, y, Luma([0]));
         }
     }
-    let region = TextRegion { x: 0, y: 0, width: 40, height: 40 };
+    let region = TextRegion {
+        x: 0,
+        y: 0,
+        width: 40,
+        height: 40,
+    };
 
     let raw = FeatureRecognizer::new(prototypes.clone())
         .recognize(&query_img, &region)
@@ -500,14 +529,19 @@ fn scale_normalize_keeps_high_confidence_across_sizes() {
 #[test]
 fn beam_search_prefers_dictionary_words() {
     use omniparse::ocr::layout::TextRegion;
-    use omniparse::ocr::postprocess::{beam_search_line, DEFAULT_WORDLIST};
+    use omniparse::ocr::postprocess::{DEFAULT_WORDLIST, beam_search_line};
     use omniparse::ocr::recognize::RecognizedLine;
 
     // Build a glyph sequence where each position has two candidates. Only
     // one combined string ("the") is in the bundled wordlist; the other
     // ("zne") is gibberish. Beam search must pick the dictionary word even
     // though raw recognition distances slightly favor the gibberish.
-    let region = TextRegion { x: 0, y: 0, width: 10, height: 10 };
+    let region = TextRegion {
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+    };
     let glyphs = vec![
         RecognizedLine {
             text: "z".into(),
@@ -543,12 +577,18 @@ fn dedupe_prototypes_reduces_label_count() {
     for i in 0..10 {
         let mut f = vec![0.0f32; FEATURE_COUNT];
         f[0] = i as f32 * 0.01;
-        protos.push(Prototype { label: 'A', features: f });
+        protos.push(Prototype {
+            label: 'A',
+            features: f,
+        });
     }
     for i in 0..2 {
         let mut f = vec![0.0f32; FEATURE_COUNT];
         f[0] = 5.0 + i as f32;
-        protos.push(Prototype { label: 'B', features: f });
+        protos.push(Prototype {
+            label: 'B',
+            features: f,
+        });
     }
     assert_eq!(protos.len(), 12);
 
@@ -562,16 +602,26 @@ fn dedupe_prototypes_reduces_label_count() {
 
 #[test]
 fn text_line_filter_rejects_height_outliers() {
-    use omniparse::ocr::layout::{filter_text_lines, TextRegion};
+    use omniparse::ocr::layout::{TextRegion, filter_text_lines};
 
     // One tight text line (heights 30,31,30,29) and one mixed line
     // (heights 10,50,20 — bad height CV).
     let mut regions = Vec::new();
     for (i, h) in [30u32, 31, 30, 29].iter().enumerate() {
-        regions.push(TextRegion { x: i as u32 * 40, y: 0, width: 30, height: *h });
+        regions.push(TextRegion {
+            x: i as u32 * 40,
+            y: 0,
+            width: 30,
+            height: *h,
+        });
     }
     for (i, h) in [10u32, 50, 20].iter().enumerate() {
-        regions.push(TextRegion { x: i as u32 * 40, y: 100, width: 30, height: *h });
+        regions.push(TextRegion {
+            x: i as u32 * 40,
+            y: 100,
+            width: 30,
+            height: *h,
+        });
     }
     let kept = filter_text_lines(regions);
     // First line (4 regions) kept; second line (height CV > 0.5) dropped.
@@ -585,7 +635,12 @@ fn bigram_rerank_prefers_english_like_pair() {
     use omniparse::ocr::layout::TextRegion;
     use omniparse::ocr::recognize::RecognizedLine;
 
-    let region = TextRegion { x: 0, y: 0, width: 10, height: 10 };
+    let region = TextRegion {
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+    };
     // Simulate two glyphs each with ambiguous top-2 candidates. A correct
     // 'th' reranking depends on the bigram table preferring 'h' after 't'
     // over 'z' after 't'.
@@ -611,7 +666,7 @@ fn bigram_rerank_prefers_english_like_pair() {
 #[test]
 fn stroke_width_filter_rejects_photographic_region() {
     use image::{GrayImage, Luma};
-    use omniparse::ocr::layout::{filter_by_stroke_width_constancy, TextRegion};
+    use omniparse::ocr::layout::{TextRegion, filter_by_stroke_width_constancy};
 
     // Region 1: clean vertical bar (constant stroke width → low CV).
     // Region 2: random "photographic" noise (variable → high CV).
@@ -636,14 +691,28 @@ fn stroke_width_filter_rejects_photographic_region() {
     }
 
     let regions = vec![
-        TextRegion { x: 8, y: 3, width: 10, height: 34 },
-        TextRegion { x: 38, y: 3, width: 34, height: 34 },
+        TextRegion {
+            x: 8,
+            y: 3,
+            width: 10,
+            height: 34,
+        },
+        TextRegion {
+            x: 38,
+            y: 3,
+            width: 34,
+            height: 34,
+        },
     ];
     // At a loose threshold both regions pass; at a tighter threshold the
     // mixed-stroke region should drop out first because its stroke widths
     // span 1..6 vs the bar's 1..3 range.
     let loose = filter_by_stroke_width_constancy(&img, regions.clone(), 0.9);
-    assert_eq!(loose.len(), 2, "both regions should pass loose filter: {loose:?}");
+    assert_eq!(
+        loose.len(),
+        2,
+        "both regions should pass loose filter: {loose:?}"
+    );
 
     let tight = filter_by_stroke_width_constancy(&img, regions, 0.5);
     // Bar (stroke width ~6) has CV ≈ 0.4, noise block has CV > 0.5.
@@ -679,18 +748,33 @@ fn mser_finds_dark_blob_on_uniform_background() {
     });
     let regions = analyzer.detect_regions(&img).unwrap();
     assert!(!regions.is_empty(), "MSER should find the blob");
-    let inside = regions.iter().any(|r| {
-        r.x <= 30 && r.y <= 20 && r.x + r.width >= 50 && r.y + r.height >= 40
-    });
+    let inside = regions
+        .iter()
+        .any(|r| r.x <= 30 && r.y <= 20 && r.x + r.width >= 50 && r.y + r.height >= 40);
     assert!(inside, "no region enclosed the blob: {regions:?}");
 }
 
 #[test]
 fn nms_merges_overlapping_regions() {
-    use omniparse::ocr::layout::{nms_regions, TextRegion};
-    let a = TextRegion { x: 10, y: 10, width: 20, height: 20 };
-    let b = TextRegion { x: 12, y: 12, width: 20, height: 20 }; // high IoU with a
-    let c = TextRegion { x: 100, y: 100, width: 20, height: 20 };
+    use omniparse::ocr::layout::{TextRegion, nms_regions};
+    let a = TextRegion {
+        x: 10,
+        y: 10,
+        width: 20,
+        height: 20,
+    };
+    let b = TextRegion {
+        x: 12,
+        y: 12,
+        width: 20,
+        height: 20,
+    }; // high IoU with a
+    let c = TextRegion {
+        x: 100,
+        y: 100,
+        width: 20,
+        height: 20,
+    };
     let merged = nms_regions(vec![a.clone(), b, c.clone()], 0.5);
     assert_eq!(merged.len(), 2);
     // Keep one of a/b (both are 20x20 = same area; sort is stable-ish) + c.
@@ -740,14 +824,11 @@ fn swt_finds_text_on_noisy_background() {
     let analyzer = SwtLayoutAnalyzer::with_config(cfg);
     let regions = analyzer.detect_regions(&img).unwrap();
     eprintln!("regions: {regions:?}");
-    assert!(
-        !regions.is_empty(),
-        "SWT should find the bar as a region"
-    );
+    assert!(!regions.is_empty(), "SWT should find the bar as a region");
     // Expect at least one region inside the bar's bounding area.
-    let inside = regions.iter().any(|r| {
-        r.x >= 30 && r.y >= 20 && r.x + r.width <= 170 && r.y + r.height <= 60
-    });
+    let inside = regions
+        .iter()
+        .any(|r| r.x >= 30 && r.y >= 20 && r.x + r.width <= 170 && r.y + r.height <= 60);
     assert!(inside, "no region overlapped the bar: {regions:?}");
 }
 
@@ -773,7 +854,10 @@ fn pdf_ocr_reports_status_on_text_layer_pdf() {
     // no diagnostic.
     let has_text = matches!(&res.content, omniparse::Content::Text(t) if !t.trim().is_empty());
     let has_status = res.metadata.get("ocr_status").is_some();
-    assert!(has_text || has_status, "expected text or OCR status on {res:?}");
+    assert!(
+        has_text || has_status,
+        "expected text or OCR status on {res:?}"
+    );
 }
 
 #[test]
@@ -796,8 +880,7 @@ fn prototypes_round_trip_through_json() {
 #[test]
 fn default_prototypes_cover_uppercase_and_digits() {
     use omniparse::ocr::prototypes::BUNDLED_GLYPHS;
-    let labels: std::collections::HashSet<char> =
-        BUNDLED_GLYPHS.iter().map(|(c, _)| *c).collect();
+    let labels: std::collections::HashSet<char> = BUNDLED_GLYPHS.iter().map(|(c, _)| *c).collect();
     for ch in '0'..='9' {
         assert!(labels.contains(&ch), "missing prototype for {ch}");
     }
@@ -808,7 +891,7 @@ fn default_prototypes_cover_uppercase_and_digits() {
 
 #[test]
 fn default_recognizer_identifies_its_own_prototype_bitmaps() {
-    use omniparse::ocr::prototypes::{prototype_from_art, BUNDLED_GLYPHS};
+    use omniparse::ocr::prototypes::{BUNDLED_GLYPHS, prototype_from_art};
 
     let recog = FeatureRecognizer::with_default_prototypes();
 
@@ -852,7 +935,11 @@ fn default_recognizer_identifies_its_own_prototype_bitmaps() {
             line.text,
             proto.features
         );
-        assert!(line.confidence > 0.9, "low confidence for {label}: {}", line.confidence);
+        assert!(
+            line.confidence > 0.9,
+            "low confidence for {label}: {}",
+            line.confidence
+        );
     }
 }
 
@@ -860,7 +947,7 @@ fn default_recognizer_identifies_its_own_prototype_bitmaps() {
 fn image_parser_hookup_populates_ocr_text_when_enabled() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     use image::{DynamicImage, Luma};
-    use omniparse::{extract_from_bytes, Content, MetadataValue};
+    use omniparse::{Content, MetadataValue, extract_from_bytes};
 
     // Canvas is rendered once from a bundled glyph bitmap so the recognizer's
     // default prototypes should match perfectly. Glyph is padded with margin
@@ -870,7 +957,11 @@ fn image_parser_hookup_populates_ocr_text_when_enabled() {
         .iter()
         .find(|(c, _)| *c == 'H')
         .unwrap();
-    let rows: Vec<&str> = art.lines().map(str::trim_end).filter(|r| !r.is_empty()).collect();
+    let rows: Vec<&str> = art
+        .lines()
+        .map(str::trim_end)
+        .filter(|r| !r.is_empty())
+        .collect();
     // Scale the bitmap 3x so strokes are wide enough to survive the default
     // median-filter preprocessor. Also pad with margin so CCA's
     // `max_height_fraction` filter accepts the glyph.

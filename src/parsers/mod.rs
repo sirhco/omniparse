@@ -86,7 +86,7 @@ pub trait Parser: Send + Sync {
     /// A parser can support multiple MIME types if they share the same format
     /// (e.g., "text/plain" and "text/x-plain").
     fn supported_types(&self) -> &[&str];
-    
+
     /// Extract content from the provided data
     ///
     /// This is the main parsing method that processes the file data and
@@ -101,7 +101,7 @@ pub trait Parser: Send + Sync {
     ///
     /// Returns an `ExtractionResult` with the extracted content and metadata.
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult>;
-    
+
     /// Optional: streaming parse for large files
     ///
     /// This method allows parsers to process large files without loading them
@@ -119,7 +119,7 @@ pub trait Parser: Send + Sync {
         reader.read_to_end(&mut buffer)?;
         self.parse(&buffer, mime_type)
     }
-    
+
     /// Parser name for debugging
     ///
     /// Returns a human-readable name for this parser, used in error messages
@@ -199,12 +199,12 @@ impl ParserRegistry {
     pub fn register(&mut self, parser: Box<dyn Parser>) {
         let index = self.parsers.len();
         let supported = parser.supported_types();
-        
+
         // Map each MIME type to this parser's index
         for mime_type in supported {
             self.mime_to_parser.insert(mime_type.to_string(), index);
         }
-        
+
         self.parsers.push(parser);
     }
 
@@ -261,7 +261,7 @@ impl ParserRegistry {
 impl Default for ParserRegistry {
     fn default() -> Self {
         let mut registry = Self::new();
-        
+
         // Register Phase 1 text parsers
         registry.register(Box::new(text::PlainTextParser));
         registry.register(Box::new(text::JsonParser));
@@ -309,9 +309,9 @@ impl Default for ParserRegistry {
     }
 }
 
-pub mod text;
-pub mod document;
-pub mod image;
 pub mod archive;
 #[cfg(feature = "mp3")]
 pub mod audio;
+pub mod document;
+pub mod image;
+pub mod text;

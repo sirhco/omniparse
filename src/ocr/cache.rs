@@ -89,10 +89,7 @@ impl OcrCache {
     }
 
     pub fn len(&self) -> usize {
-        self.inner
-            .lock()
-            .map(|g| g.map.len())
-            .unwrap_or(0)
+        self.inner.lock().map(|g| g.map.len()).unwrap_or(0)
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -104,28 +101,33 @@ impl OcrCache {
 pub fn attempt_to_snapshot(attempt: &OcrAttempt) -> OcrAttemptSnapshot {
     match attempt {
         OcrAttempt::Disabled => OcrAttemptSnapshot::Disabled,
-        OcrAttempt::NoTextFound { mean_confidence, regions } => {
-            OcrAttemptSnapshot::NoTextFound {
-                mean_confidence: *mean_confidence,
-                regions: *regions,
-            }
-        }
+        OcrAttempt::NoTextFound {
+            mean_confidence,
+            regions,
+        } => OcrAttemptSnapshot::NoTextFound {
+            mean_confidence: *mean_confidence,
+            regions: *regions,
+        },
         OcrAttempt::Error(msg) => OcrAttemptSnapshot::Error(msg.clone()),
-        OcrAttempt::Recognized { text, mean_confidence } => {
-            OcrAttemptSnapshot::Recognized(OcrOutput {
-                text: text.clone(),
-                lines: Vec::new(),
-                mean_confidence: *mean_confidence,
-                detected_script: crate::ocr::script::dominant_script(text),
-            })
-        }
+        OcrAttempt::Recognized {
+            text,
+            mean_confidence,
+        } => OcrAttemptSnapshot::Recognized(OcrOutput {
+            text: text.clone(),
+            lines: Vec::new(),
+            mean_confidence: *mean_confidence,
+            detected_script: crate::ocr::script::dominant_script(text),
+        }),
     }
 }
 
 pub fn snapshot_to_attempt(snap: &OcrAttemptSnapshot) -> OcrAttempt {
     match snap {
         OcrAttemptSnapshot::Disabled => OcrAttempt::Disabled,
-        OcrAttemptSnapshot::NoTextFound { mean_confidence, regions } => OcrAttempt::NoTextFound {
+        OcrAttemptSnapshot::NoTextFound {
+            mean_confidence,
+            regions,
+        } => OcrAttempt::NoTextFound {
             mean_confidence: *mean_confidence,
             regions: *regions,
         },

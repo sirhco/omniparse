@@ -52,13 +52,13 @@
 //! ```
 
 use axum::{
+    Router,
     body::Body,
     extract::{DefaultBodyLimit, Multipart, Query, State},
-    http::{header::AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, Request, StatusCode},
+    http::{HeaderMap, HeaderName, HeaderValue, Request, StatusCode, header::AUTHORIZATION},
     middleware::{self, Next},
     response::{IntoResponse, Json, Response},
     routing::{get, post},
-    Router,
 };
 use metrics_exporter_prometheus::PrometheusBuilder;
 use serde::{Deserialize, Serialize};
@@ -70,11 +70,11 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 use tokio::sync::Mutex;
-use tower::limit::ConcurrencyLimitLayer;
 use tower::ServiceBuilder;
+use tower::limit::ConcurrencyLimitLayer;
 use tower_http::{
-    catch_panic::CatchPanicLayer, cors::CorsLayer, request_id::MakeRequestUuid,
-    timeout::TimeoutLayer, trace::TraceLayer, ServiceBuilderExt,
+    ServiceBuilderExt, catch_panic::CatchPanicLayer, cors::CorsLayer, request_id::MakeRequestUuid,
+    timeout::TimeoutLayer, trace::TraceLayer,
 };
 
 // ---------------------------------------------------------------------------
@@ -120,9 +120,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let listener = tokio::net::TcpListener::bind(cfg.listen_addr()).await?;
     tracing::info!(addr = %cfg.listen_addr(), "listening");
 
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal(cfg.shutdown_grace_s))
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal(cfg.shutdown_grace_s))
+    .await?;
 
     tracing::info!("shutdown complete");
     Ok(())
@@ -187,7 +190,11 @@ impl Config {
         let bind_addr = env::var("OMNIPARSE_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0".into());
 
         let on_cloud_run = env::var("K_SERVICE").is_ok();
-        let default_format = if on_cloud_run { LogFormat::Cloud } else { LogFormat::Pretty };
+        let default_format = if on_cloud_run {
+            LogFormat::Cloud
+        } else {
+            LogFormat::Pretty
+        };
         let log_format = match env::var("OMNIPARSE_LOG_FORMAT").as_deref() {
             Ok("cloud") => LogFormat::Cloud,
             Ok("json") => LogFormat::Json,
@@ -216,8 +223,12 @@ impl Config {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or_else(|| num_cpus::get() * 2),
-            auth_token: env::var("OMNIPARSE_AUTH_TOKEN").ok().filter(|s| !s.is_empty()),
-            admin_token: env::var("OMNIPARSE_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
+            auth_token: env::var("OMNIPARSE_AUTH_TOKEN")
+                .ok()
+                .filter(|s| !s.is_empty()),
+            admin_token: env::var("OMNIPARSE_ADMIN_TOKEN")
+                .ok()
+                .filter(|s| !s.is_empty()),
             cors_origins,
             log_filter: env::var("OMNIPARSE_LOG").unwrap_or_else(|_| "info".into()),
             log_format,
@@ -229,7 +240,9 @@ impl Config {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(60),
-            prewarm: env::var("OMNIPARSE_PREWARM").map(|v| v != "0").unwrap_or(true),
+            prewarm: env::var("OMNIPARSE_PREWARM")
+                .map(|v| v != "0")
+                .unwrap_or(true),
             service_name: env::var("OMNIPARSE_OTEL_SERVICE_NAME")
                 .or_else(|_| env::var("K_SERVICE"))
                 .unwrap_or_else(|_| "omniparse-web".into()),
@@ -248,8 +261,8 @@ impl Config {
 // ---------------------------------------------------------------------------
 
 fn init_logging(cfg: &Config) {
-    use tracing_subscriber::prelude::*;
     use tracing_subscriber::EnvFilter;
+    use tracing_subscriber::prelude::*;
 
     let filter = EnvFilter::try_new(&cfg.log_filter).unwrap_or_else(|_| EnvFilter::new("info"));
 
@@ -271,7 +284,10 @@ fn init_logging(cfg: &Config) {
                 .with_span_list(false)
                 .with_target(false)
                 .with_writer(writer);
-            tracing_subscriber::registry().with(filter).with(layer).init();
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(layer)
+                .init();
         }
         LogFormat::Json => {
             tracing_subscriber::registry()
@@ -368,7 +384,10 @@ fn emit_cloud_line(raw: &[u8], labels: &serde_json::Value) {
     };
     if let Some(obj) = v.as_object_mut() {
         // level → severity
-        if let Some(level) = obj.remove("level").and_then(|v| v.as_str().map(str::to_string)) {
+        if let Some(level) = obj
+            .remove("level")
+            .and_then(|v| v.as_str().map(str::to_string))
+        {
             let sev = match level.as_str() {
                 "ERROR" => "ERROR",
                 "WARN" => "WARNING",
@@ -385,17 +404,25 @@ fn emit_cloud_line(raw: &[u8], labels: &serde_json::Value) {
         }
         // Hoist fields.message to top-level `message` so Cloud Console
         // shows the human-readable line, not "(unknown)".
-        let msg = obj.get_mut("fields").and_then(|f| f.as_object_mut()).and_then(|f| f.remove("message"));
+        let msg = obj
+            .get_mut("fields")
+            .and_then(|f| f.as_object_mut())
+            .and_then(|f| f.remove("message"));
         if let Some(m) = msg {
             obj.insert("message".into(), m);
         }
         // Inject trace fields if the current task stashed them.
         if let Some(trace) = trace_local::get() {
-            if let Some(project) = env::var("GOOGLE_CLOUD_PROJECT").ok().filter(|s| !s.is_empty())
+            if let Some(project) = env::var("GOOGLE_CLOUD_PROJECT")
+                .ok()
+                .filter(|s| !s.is_empty())
             {
                 obj.insert(
                     "logging.googleapis.com/trace".into(),
-                    serde_json::Value::String(format!("projects/{project}/traces/{}", trace.trace_id)),
+                    serde_json::Value::String(format!(
+                        "projects/{project}/traces/{}",
+                        trace.trace_id
+                    )),
                 );
             } else {
                 obj.insert(
@@ -588,10 +615,7 @@ fn build_router(state: AppState, cfg: &Config) -> Router {
     let admin = Router::new()
         .route("/metrics", get(metrics_handler))
         .route("/debug/info", get(debug_info_handler))
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            admin_auth,
-        ));
+        .route_layer(middleware::from_fn_with_state(state.clone(), admin_auth));
 
     // Application routes — heavy stack.
     let app_routes = Router::new()
@@ -636,15 +660,13 @@ fn build_router(state: AppState, cfg: &Config) -> Router {
                                 req_id = %req_id
                             )
                         })
-                        .on_response(
-                            |res: &Response, latency: Duration, _: &tracing::Span| {
-                                tracing::info!(
-                                    status = res.status().as_u16(),
-                                    elapsed_ms = latency.as_millis() as u64,
-                                    "completed"
-                                );
-                            },
-                        ),
+                        .on_response(|res: &Response, latency: Duration, _: &tracing::Span| {
+                            tracing::info!(
+                                status = res.status().as_u16(),
+                                elapsed_ms = latency.as_millis() as u64,
+                                "completed"
+                            );
+                        }),
                 ),
         )
         .with_state(state)
@@ -754,7 +776,10 @@ fn check_bearer(headers: &HeaderMap, expected: &str) -> bool {
     let Some(value) = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()) else {
         return false;
     };
-    let Some(token) = value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer ")) else {
+    let Some(token) = value
+        .strip_prefix("Bearer ")
+        .or_else(|| value.strip_prefix("bearer "))
+    else {
         return false;
     };
     token.as_bytes().ct_eq(expected.as_bytes()).into()
@@ -794,10 +819,7 @@ async fn readiness(State(state): State<AppState>) -> Response {
 async fn metrics_handler() -> Response {
     let body = render_metrics();
     Response::builder()
-        .header(
-            "content-type",
-            "text/plain; version=0.0.4; charset=utf-8",
-        )
+        .header("content-type", "text/plain; version=0.0.4; charset=utf-8")
         .body(Body::from(body))
         .unwrap()
 }
@@ -920,10 +942,7 @@ async fn extract_multipart(multipart: &mut Multipart) -> Result<(String, Vec<u8>
         .map_err(|e| AppError::Multipart(e.to_string()))?
     {
         if field.name() == Some("file") {
-            let filename = field
-                .file_name()
-                .unwrap_or("unknown")
-                .to_string();
+            let filename = field.file_name().unwrap_or("unknown").to_string();
             let data = field
                 .bytes()
                 .await
@@ -950,21 +969,13 @@ enum AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, code, message) = match &self {
-            AppError::Multipart(msg) => (
-                StatusCode::BAD_REQUEST,
-                "multipart_error",
-                msg.clone(),
-            ),
+            AppError::Multipart(msg) => (StatusCode::BAD_REQUEST, "multipart_error", msg.clone()),
             AppError::MissingFile => (
                 StatusCode::BAD_REQUEST,
                 "missing_file",
                 "No 'file' field in multipart body".to_string(),
             ),
-            AppError::Parse(msg) => (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "parse_error",
-                msg.clone(),
-            ),
+            AppError::Parse(msg) => (StatusCode::UNPROCESSABLE_ENTITY, "parse_error", msg.clone()),
             AppError::Internal(msg) => {
                 tracing::error!(error = %msg, "internal error");
                 (

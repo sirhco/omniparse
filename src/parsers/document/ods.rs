@@ -2,9 +2,11 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, validate_zip_structure, check_xml_bomb, FileSizeLimits};
-use quick_xml::events::Event;
+use crate::utils::security::{
+    FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
+};
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -26,14 +28,13 @@ impl Parser for OdsParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::ODS, "ODS")?;
-        
+
         // Validate ZIP structure and check for ZIP bombs
         validate_zip_structure(data, Some(&["content.xml", "meta.xml"]))?;
-        
+
         let cursor = Cursor::new(data);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
-            Error::ParseError(format!("Failed to open ODS archive: {}", e))
-        })?;
+        let mut archive = ZipArchive::new(cursor)
+            .map_err(|e| Error::ParseError(format!("Failed to open ODS archive: {}", e)))?;
 
         // Extract text content from content.xml
         let (text, table_info) = extract_tables(&mut archive)?;
@@ -117,7 +118,8 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                         for attr in e.attributes() {
                             if let Ok(attr) = attr {
                                 if attr.key.local_name().as_ref() == b"name" {
-                                    current_table_name = String::from_utf8_lossy(&attr.value).to_string();
+                                    current_table_name =
+                                        String::from_utf8_lossy(&attr.value).to_string();
                                     break;
                                 }
                             }
@@ -184,13 +186,13 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                     }
                     b"table" => {
                         in_table = false;
-                        
+
                         // Format table content
                         if !all_text.is_empty() {
                             all_text.push_str("\n\n");
                         }
                         all_text.push_str(&format!("=== Table: {} ===\n", current_table_name));
-                        
+
                         for row in &all_rows {
                             all_text.push_str(&row.join(","));
                             all_text.push('\n');
@@ -216,7 +218,7 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
                     e
-                )))
+                )));
             }
             _ => {}
         }
@@ -261,9 +263,9 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
             }
             Ok(Event::Text(e)) => {
                 if !current_element.is_empty() {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -298,9 +300,7 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                 current_element.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => {
-                return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e)))
-            }
+            Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
         buf.clear();

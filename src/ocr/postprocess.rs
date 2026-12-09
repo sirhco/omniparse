@@ -67,15 +67,14 @@ impl PostProcessor for SymspellCorrector {
         use symspell::Verbosity;
         text.split_inclusive(char::is_whitespace)
             .map(|token| {
-                let (word, trailing): (String, String) = token
-                    .chars()
-                    .partition(|c| !c.is_whitespace());
+                let (word, trailing): (String, String) =
+                    token.chars().partition(|c| !c.is_whitespace());
                 if word.is_empty() {
                     return token.to_string();
                 }
-                let suggestions = self
-                    .inner
-                    .lookup(&word.to_lowercase(), Verbosity::Top, self.max_edit_distance);
+                let suggestions =
+                    self.inner
+                        .lookup(&word.to_lowercase(), Verbosity::Top, self.max_edit_distance);
                 if let Some(best) = suggestions.first() {
                     // Preserve the original case on the first character.
                     let mut corrected = best.term.clone();
@@ -175,13 +174,21 @@ pub fn beam_search_line(
             }
         }
 
-        extended.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        extended.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         extended.truncate(beam_width);
         beam = extended;
     }
 
     beam.into_iter()
-        .max_by(|a, b| a.score.partial_cmp(&b.score).unwrap_or(std::cmp::Ordering::Equal))
+        .max_by(|a, b| {
+            a.score
+                .partial_cmp(&b.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
         .map(|h| h.text)
         .unwrap_or_default()
 }
@@ -216,7 +223,10 @@ fn dict_bonus(text: &str, dict: &std::collections::HashSet<String>) -> f32 {
     }
     if dict.contains(&last_word) {
         1.0
-    } else if dict.iter().any(|w| w.starts_with(&last_word) && w.len() > last_word.len()) {
+    } else if dict
+        .iter()
+        .any(|w| w.starts_with(&last_word) && w.len() > last_word.len())
+    {
         0.2
     } else {
         0.0

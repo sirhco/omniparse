@@ -55,19 +55,19 @@ pub struct ExtractionResult {
     /// This is the MIME type determined by the type detection system,
     /// such as "application/pdf" or "text/plain".
     pub mime_type: String,
-    
+
     /// Extracted content
     ///
     /// The actual content extracted from the file. This can be text,
     /// binary data, or none if only metadata was extracted.
     pub content: Content,
-    
+
     /// Extracted metadata
     ///
     /// Structured metadata fields extracted from the file, such as
     /// title, author, creation date, and format-specific properties.
     pub metadata: Metadata,
-    
+
     /// Confidence score of type detection (0.0 to 1.0)
     ///
     /// Higher values indicate more confident detection. Magic byte detection
@@ -109,13 +109,13 @@ pub enum Content {
     /// UTF-8 encoded text extracted from the file. This is the most common
     /// variant for document and text formats.
     Text(String),
-    
+
     /// Binary content
     ///
     /// Raw binary data. This is used when the content cannot be represented
     /// as text or when binary data is specifically requested.
     Binary(Vec<u8>),
-    
+
     /// No content extracted
     ///
     /// Used when only metadata is available or when content extraction
@@ -174,27 +174,27 @@ pub enum MetadataValue {
     ///
     /// A string value, used for fields like title, author, description, etc.
     Text(String),
-    
+
     /// Integer number
     ///
     /// A 64-bit signed integer, used for counts, page numbers, etc.
     Number(i64),
-    
+
     /// Floating point number
     ///
     /// A 64-bit floating point number, used for measurements, ratios, etc.
     Float(f64),
-    
+
     /// Date and time
     ///
     /// A UTC timestamp, used for creation dates, modification dates, etc.
     DateTime(DateTime<Utc>),
-    
+
     /// Boolean value
     ///
     /// A true/false value, used for flags and binary properties.
     Boolean(bool),
-    
+
     /// List of values
     ///
     /// A list of metadata values, used for multi-valued fields like keywords or authors.
@@ -217,7 +217,7 @@ impl Metadata {
             fields: HashMap::new(),
         }
     }
-    
+
     /// Get a metadata value by key
     ///
     /// Returns `None` if the key doesn't exist in the metadata.
@@ -236,7 +236,7 @@ impl Metadata {
     pub fn get(&self, key: &str) -> Option<&MetadataValue> {
         self.fields.get(key)
     }
-    
+
     /// Insert a metadata value
     ///
     /// If the key already exists, the old value is replaced.
@@ -255,7 +255,7 @@ impl Metadata {
     pub fn insert(&mut self, key: String, value: MetadataValue) {
         self.fields.insert(key, value);
     }
-    
+
     /// Get an iterator over all metadata keys
     ///
     /// # Examples
@@ -273,7 +273,7 @@ impl Metadata {
     pub fn keys(&self) -> impl Iterator<Item = &String> {
         self.fields.keys()
     }
-    
+
     /// Get the title metadata if present
     ///
     /// This is a convenience method that extracts the "title" field if it exists
@@ -296,7 +296,7 @@ impl Metadata {
             _ => None,
         }
     }
-    
+
     /// Get the author metadata if present
     ///
     /// This is a convenience method that extracts the "author" field if it exists
@@ -319,7 +319,7 @@ impl Metadata {
             _ => None,
         }
     }
-    
+
     /// Get the creation date metadata if present
     ///
     /// This is a convenience method that extracts the "created" field if it exists
@@ -342,7 +342,7 @@ impl Metadata {
             _ => None,
         }
     }
-    
+
     /// Get the modification date metadata if present
     ///
     /// This is a convenience method that extracts the "modified" field if it exists

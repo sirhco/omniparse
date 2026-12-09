@@ -28,40 +28,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "test_data/image/sample.jpg",
         "test_data/archive/sample.zip",
     ];
-    
+
     println!("Batch Processing Example");
     println!("{}", "=".repeat(60));
     println!("Processing {} files\n", files.len());
-    
+
     let extractor = Extractor::new();
-    
+
     // Sequential processing
     println!("📊 Sequential Processing:");
     println!("{}", "-".repeat(60));
     let start = Instant::now();
     let results = process_files_sequential(&extractor, &files);
     let sequential_duration = start.elapsed();
-    
+
     display_results(&results);
     println!("⏱️  Time: {:?}\n", sequential_duration);
-    
+
     // Parallel processing
     println!("⚡ Parallel Processing:");
     println!("{}", "-".repeat(60));
     let start = Instant::now();
     let results = process_files_parallel(&extractor, &files);
     let parallel_duration = start.elapsed();
-    
+
     display_results(&results);
     println!("⏱️  Time: {:?}", parallel_duration);
-    
+
     // Performance comparison
     if cfg!(feature = "parallel") {
         println!("\n📈 Performance Comparison:");
         println!("{}", "-".repeat(60));
         println!("Sequential: {:?}", sequential_duration);
         println!("Parallel:   {:?}", parallel_duration);
-        
+
         if parallel_duration < sequential_duration {
             let speedup = sequential_duration.as_secs_f64() / parallel_duration.as_secs_f64();
             println!("Speedup:    {:.2}x faster", speedup);
@@ -70,14 +70,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("\n💡 Tip: Enable the 'parallel' feature for true parallel processing!");
         println!("   cargo run --example batch_processing --features parallel");
     }
-    
+
     Ok(())
 }
 
 fn display_results(results: &[omniparse::utils::parallel::FileResult]) {
     let mut success_count = 0;
     let mut error_count = 0;
-    
+
     for file_result in results {
         match &file_result.result {
             Ok(extraction) => {
@@ -95,6 +95,9 @@ fn display_results(results: &[omniparse::utils::parallel::FileResult]) {
             }
         }
     }
-    
-    println!("\n📊 Summary: {} succeeded, {} failed", success_count, error_count);
+
+    println!(
+        "\n📊 Summary: {} succeeded, {} failed",
+        success_count, error_count
+    );
 }

@@ -16,13 +16,13 @@
 //! ```
 
 use axum::{
+    Router,
     extract::{Multipart, Query},
     http::StatusCode,
     response::{IntoResponse, Json, Response},
     routing::{get, post},
-    Router,
 };
-use omniparse::{extract_from_bytes, detection::TypeDetector};
+use omniparse::{detection::TypeDetector, extract_from_bytes};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::str::FromStr;
@@ -39,8 +39,7 @@ async fn main() {
     // Bind address. Default is localhost-only so a `cargo run --example
     // web_service` doesn't unexpectedly expose the port. Override with
     // `OMNIPARSE_BIND=0.0.0.0:3000` in containers / production.
-    let bind = std::env::var("OMNIPARSE_BIND")
-        .unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    let bind = std::env::var("OMNIPARSE_BIND").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
     let addr = SocketAddr::from_str(&bind)
         .unwrap_or_else(|e| panic!("invalid OMNIPARSE_BIND={bind:?}: {e}"));
     println!("Omniparse web service listening on http://{}", addr);
@@ -49,7 +48,10 @@ async fn main() {
     println!("  POST /detect  - Detect file type only");
     println!("  GET  /health  - Health check");
     println!("\nExample:");
-    println!("  curl -X POST -F \"file=@test_data/text/sample.json\" http://{}/parse", addr);
+    println!(
+        "  curl -X POST -F \"file=@test_data/text/sample.json\" http://{}/parse",
+        addr
+    );
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
@@ -77,8 +79,8 @@ async fn parse_file(
     let (filename, data) = extract_file_from_multipart(&mut multipart).await?;
 
     // Parse the file
-    let result = extract_from_bytes(&data, None)
-        .map_err(|e| AppError::ParseError(e.to_string()))?;
+    let result =
+        extract_from_bytes(&data, None).map_err(|e| AppError::ParseError(e.to_string()))?;
 
     // Build response
     let response = ParseResponse {
@@ -124,18 +126,17 @@ async fn detect_file(mut multipart: Multipart) -> Result<Json<DetectionResponse>
 }
 
 // Helper function to extract file from multipart form
-async fn extract_file_from_multipart(multipart: &mut Multipart) -> Result<(String, Vec<u8>), AppError> {
+async fn extract_file_from_multipart(
+    multipart: &mut Multipart,
+) -> Result<(String, Vec<u8>), AppError> {
     while let Some(field) = multipart
         .next_field()
         .await
         .map_err(|e| AppError::MultipartError(e.to_string()))?
     {
         if field.name() == Some("file") {
-            let filename = field
-                .file_name()
-                .unwrap_or("unknown")
-                .to_string();
-            
+            let filename = field.file_name().unwrap_or("unknown").to_string();
+
             let data = field
                 .bytes()
                 .await
@@ -206,21 +207,13 @@ enum AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, error_type, message) = match self {
-            AppError::MultipartError(msg) => (
-                StatusCode::BAD_REQUEST,
-                "multipart_error",
-                msg,
-            ),
+            AppError::MultipartError(msg) => (StatusCode::BAD_REQUEST, "multipart_error", msg),
             AppError::MissingFile => (
                 StatusCode::BAD_REQUEST,
                 "missing_file",
                 "No file provided in request".to_string(),
             ),
-            AppError::ParseError(msg) => (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "parse_error",
-                msg,
-            ),
+            AppError::ParseError(msg) => (StatusCode::UNPROCESSABLE_ENTITY, "parse_error", msg),
         };
 
         let body = Json(ErrorResponse {

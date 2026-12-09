@@ -29,23 +29,21 @@ impl JsonParser {
             }
         }
     }
-    
+
     /// Convert JSON value to a readable text representation
     fn value_to_text(value: &Value) -> String {
         match value {
             Value::String(s) => s.clone(),
-            Value::Array(arr) => {
-                arr.iter()
-                    .map(Self::value_to_text)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            }
-            Value::Object(obj) => {
-                obj.iter()
-                    .map(|(k, v)| format!("{}: {}", k, Self::value_to_text(v)))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            }
+            Value::Array(arr) => arr
+                .iter()
+                .map(Self::value_to_text)
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Value::Object(obj) => obj
+                .iter()
+                .map(|(k, v)| format!("{}: {}", k, Self::value_to_text(v)))
+                .collect::<Vec<_>>()
+                .join("\n"),
             _ => value.to_string(),
         }
     }
@@ -55,23 +53,23 @@ impl Parser for JsonParser {
     fn supported_types(&self) -> &[&str] {
         &["application/json", "text/json"]
     }
-    
+
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Parse JSON
         let json_value: Value = serde_json::from_slice(data)
             .map_err(|e| Error::ParseError(format!("Invalid JSON: {}", e)))?;
-        
+
         // Extract text representation
         let text = Self::value_to_text(&json_value);
-        
+
         // Analyze structure
         let schema_info = Self::analyze_structure(&json_value);
-        
+
         // Build metadata
         let mut metadata = Metadata::new();
         metadata.insert("valid".to_string(), MetadataValue::Boolean(true));
         metadata.insert("schema_info".to_string(), MetadataValue::Text(schema_info));
-        
+
         Ok(ExtractionResult {
             mime_type: mime_type.to_string(),
             content: Content::Text(text),
@@ -79,7 +77,7 @@ impl Parser for JsonParser {
             detection_confidence: 0.0, // Will be set by the extractor
         })
     }
-    
+
     fn name(&self) -> &str {
         "JsonParser"
     }

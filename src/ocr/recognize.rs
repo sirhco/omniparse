@@ -10,7 +10,7 @@
 //! implement the `Recognizer` trait with their own backend.
 
 use crate::ocr::error::OcrResult;
-use crate::ocr::features::{extract, FeatureVec, FEATURE_COUNT};
+use crate::ocr::features::{FEATURE_COUNT, FeatureVec, extract};
 use crate::ocr::layout::TextRegion;
 use image::GrayImage;
 
@@ -184,8 +184,7 @@ impl Recognizer for FeatureRecognizer {
         // Deduplicate alternatives by label (same label can appear multiple
         // times across different prototype instances — e.g. per-font and per-
         // size copies). Keep the closest distance per label.
-        let mut seen: std::collections::HashMap<char, f32> =
-            std::collections::HashMap::new();
+        let mut seen: std::collections::HashMap<char, f32> = std::collections::HashMap::new();
         for (d, label) in &top {
             seen.entry(*label)
                 .and_modify(|cur| {
@@ -195,8 +194,7 @@ impl Recognizer for FeatureRecognizer {
                 })
                 .or_insert(*d);
         }
-        let mut alternatives: Vec<(char, f32)> =
-            seen.into_iter().map(|(c, d)| (c, d)).collect();
+        let mut alternatives: Vec<(char, f32)> = seen.into_iter().map(|(c, d)| (c, d)).collect();
         alternatives.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
 
         Ok(RecognizedLine {
@@ -231,12 +229,7 @@ fn resize_to_height(img: &GrayImage, target_h: u32) -> GrayImage {
     }
     let ratio = target_h as f32 / h as f32;
     let new_w = ((w as f32 * ratio).round() as u32).max(1);
-    image::imageops::resize(
-        img,
-        new_w,
-        target_h,
-        image::imageops::FilterType::Triangle,
-    )
+    image::imageops::resize(img, new_w, target_h, image::imageops::FilterType::Triangle)
 }
 
 fn invert_gray(img: &GrayImage) -> GrayImage {

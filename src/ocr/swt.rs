@@ -122,7 +122,11 @@ impl LayoutAnalyzer for SwtLayoutAnalyzer {
 
 fn run_pass(img: &GrayImage, cfg: &SwtConfig, invert: bool) -> Vec<TextRegion> {
     let (w, h) = img.dimensions();
-    let working = if invert { invert_image(img) } else { img.clone() };
+    let working = if invert {
+        invert_image(img)
+    } else {
+        img.clone()
+    };
 
     // Sobel gradients (signed i16 outputs).
     let gx = imageproc::gradients::horizontal_sobel(&working);
@@ -147,8 +151,7 @@ fn run_pass(img: &GrayImage, cfg: &SwtConfig, invert: bool) -> Vec<TextRegion> {
             let uy = dy / mag;
             // Dark-on-light: gradient points FROM dark (ink) TOWARD light (bg).
             // Cast ray in the direction of decreasing brightness (−gradient).
-            if let Some(stroke_len) =
-                cast_ray(&edges, &gx, &gy, x as f32, y as f32, -ux, -uy, cfg)
+            if let Some(stroke_len) = cast_ray(&edges, &gx, &gy, x as f32, y as f32, -ux, -uy, cfg)
             {
                 let steps = stroke_len.ceil() as u32;
                 for s in 0..=steps {
@@ -243,7 +246,11 @@ fn run_pass(img: &GrayImage, cfg: &SwtConfig, invert: bool) -> Vec<TextRegion> {
         let mean = s.sum / s.count as f32;
         let var = (s.sum_sq / s.count as f32) - mean * mean;
         let std = var.max(0.0).sqrt();
-        let cv = if mean > 0.0 { std / mean } else { f32::INFINITY };
+        let cv = if mean > 0.0 {
+            std / mean
+        } else {
+            f32::INFINITY
+        };
         if cv > cfg.max_cv {
             continue;
         }

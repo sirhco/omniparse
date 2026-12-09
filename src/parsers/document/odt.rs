@@ -2,8 +2,8 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use quick_xml::events::Event;
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -12,17 +12,13 @@ pub struct OdtParser;
 
 impl Parser for OdtParser {
     fn supported_types(&self) -> &[&str] {
-        &[
-            "application/vnd.oasis.opendocument.text",
-            "application/odt",
-        ]
+        &["application/vnd.oasis.opendocument.text", "application/odt"]
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         let cursor = Cursor::new(data);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
-            Error::ParseError(format!("Failed to open ODT archive: {}", e))
-        })?;
+        let mut archive = ZipArchive::new(cursor)
+            .map_err(|e| Error::ParseError(format!("Failed to open ODT archive: {}", e)))?;
 
         // Extract text content from content.xml
         let text = extract_text(&mut archive)?;
@@ -69,12 +65,12 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
-                
+
                 // Check if we're entering the body
                 if local_name == b"body" {
                     in_body = true;
                 }
-                
+
                 // Add newline for paragraph starts
                 if in_body && local_name == b"p" {
                     if !text.is_empty() && !text.ends_with('\n') {
@@ -84,9 +80,9 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
             }
             Ok(Event::Text(e)) => {
                 if in_body {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let trimmed = content.trim();
                     if !trimmed.is_empty() {
                         if !text.is_empty() && !text.ends_with(' ') && !text.ends_with('\n') {
@@ -100,7 +96,7 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
-                
+
                 if local_name == b"body" {
                     in_body = false;
                 }
@@ -110,7 +106,7 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
                     e
-                )))
+                )));
             }
             _ => {}
         }
@@ -155,9 +151,9 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
             }
             Ok(Event::Text(e)) => {
                 if !current_element.is_empty() {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -184,8 +180,7 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                                     .insert("modified_date".to_string(), MetadataValue::Text(text));
                             }
                             "generator" => {
-                                metadata
-                                    .insert("generator".to_string(), MetadataValue::Text(text));
+                                metadata.insert("generator".to_string(), MetadataValue::Text(text));
                             }
                             "editing-cycles" => {
                                 if let Ok(cycles) = text.parse::<i64>() {
@@ -197,14 +192,18 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                             }
                             "page-count" => {
                                 if let Ok(count) = text.parse::<i64>() {
-                                    metadata
-                                        .insert("page_count".to_string(), MetadataValue::Number(count));
+                                    metadata.insert(
+                                        "page_count".to_string(),
+                                        MetadataValue::Number(count),
+                                    );
                                 }
                             }
                             "word-count" => {
                                 if let Ok(count) = text.parse::<i64>() {
-                                    metadata
-                                        .insert("word_count".to_string(), MetadataValue::Number(count));
+                                    metadata.insert(
+                                        "word_count".to_string(),
+                                        MetadataValue::Number(count),
+                                    );
                                 }
                             }
                             "character-count" => {
@@ -224,9 +223,7 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                 current_element.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => {
-                return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e)))
-            }
+            Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
         buf.clear();

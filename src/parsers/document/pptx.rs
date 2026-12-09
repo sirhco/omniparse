@@ -2,9 +2,11 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, validate_zip_structure, check_xml_bomb, FileSizeLimits};
-use quick_xml::events::Event;
+use crate::utils::security::{
+    FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
+};
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
@@ -26,14 +28,13 @@ impl Parser for PptxParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::PPTX, "PPTX")?;
-        
+
         // Validate ZIP structure and check for ZIP bombs
         validate_zip_structure(data, Some(&["[Content_Types].xml"]))?;
-        
+
         let cursor = Cursor::new(data);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
-            Error::ParseError(format!("Failed to open PPTX archive: {}", e))
-        })?;
+        let mut archive = ZipArchive::new(cursor)
+            .map_err(|e| Error::ParseError(format!("Failed to open PPTX archive: {}", e)))?;
 
         // Check if speaker notes exist
         let has_notes = check_for_notes(&mut archive);
@@ -43,10 +44,13 @@ impl Parser for PptxParser {
 
         // Extract metadata from core.xml
         let mut metadata = extract_metadata(&mut archive)?;
-        
+
         // Add slide count to metadata
-        metadata.insert("slide_count".to_string(), MetadataValue::Number(slide_count as i64));
-        
+        metadata.insert(
+            "slide_count".to_string(),
+            MetadataValue::Number(slide_count as i64),
+        );
+
         // Add has_notes flag to metadata
         metadata.insert("has_notes".to_string(), MetadataValue::Boolean(has_notes));
 
@@ -81,37 +85,38 @@ fn extract_slides(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(String, us
     // Collect slide names first to avoid multiple archive iterations
     let mut slide_names = Vec::new();
     for i in 0..archive.len() {
-        let file = archive.by_index(i).map_err(|e| {
-            Error::ParseError(format!("Failed to access archive entry: {}", e))
-        })?;
-        
+        let file = archive
+            .by_index(i)
+            .map_err(|e| Error::ParseError(format!("Failed to access archive entry: {}", e)))?;
+
         let name = file.name();
-        
+
         // Check if this is a slide file
-        if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") && !name.contains("_rels") {
+        if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") && !name.contains("_rels")
+        {
             slide_names.push(name.to_string());
         }
     }
-    
+
     // Sort slide names to ensure correct order
     slide_names.sort();
-    
+
     // Extract text from each slide
     for name in slide_names {
         slide_count += 1;
-        
+
         let slide_text = extract_slide_text(archive, &name)?;
-        
+
         // Try to extract speaker notes for this slide
         let notes_path = format!("ppt/notesSlides/notesSlide{}.xml", slide_count);
         let notes_text = extract_notes_text(archive, &notes_path).unwrap_or_default();
-        
+
         if !all_text.is_empty() {
             all_text.push_str("\n\n");
         }
         all_text.push_str(&format!("--- Slide {} ---\n", slide_count));
         all_text.push_str(&slide_text);
-        
+
         if !notes_text.is_empty() {
             all_text.push_str("\n\nSpeaker Notes:\n");
             all_text.push_str(&notes_text);
@@ -152,9 +157,9 @@ fn extract_notes_text(archive: &mut ZipArchive<Cursor<&[u8]>>, notes_path: &str)
             }
             Ok(Event::Text(e)) => {
                 if in_text_element {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     text.push_str(&content);
                     text.push(' ');
                 }
@@ -174,7 +179,7 @@ fn extract_notes_text(archive: &mut ZipArchive<Cursor<&[u8]>>, notes_path: &str)
                 return Err(Error::ParseError(format!(
                     "Error parsing {}: {}",
                     notes_path, e
-                )))
+                )));
             }
             _ => {}
         }
@@ -217,9 +222,9 @@ fn extract_slide_text(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_path: &str)
             }
             Ok(Event::Text(e)) => {
                 if in_text_element {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     text.push_str(&content);
                     text.push(' ');
                 }
@@ -240,7 +245,7 @@ fn extract_slide_text(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_path: &str)
                 return Err(Error::ParseError(format!(
                     "Error parsing {}: {}",
                     slide_path, e
-                )))
+                )));
             }
             _ => {}
         }
@@ -285,9 +290,9 @@ fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
             }
             Ok(Event::Text(e)) => {
                 if !current_element.is_empty() {
-                    let content = e
-                        .unescape()
-                        .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+                    let content = e.unescape().map_err(|e| {
+                        Error::ParseError(format!("Failed to unescape text: {}", e))
+                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -322,9 +327,7 @@ fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                 current_element.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => {
-                return Err(Error::ParseError(format!("Error parsing core.xml: {}", e)))
-            }
+            Err(e) => return Err(Error::ParseError(format!("Error parsing core.xml: {}", e))),
             _ => {}
         }
         buf.clear();
@@ -341,7 +344,9 @@ mod tests {
     fn test_supported_types() {
         let parser = PptxParser;
         let types = parser.supported_types();
-        assert!(types.contains(&"application/vnd.openxmlformats-officedocument.presentationml.presentation"));
+        assert!(types.contains(
+            &"application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        ));
     }
 
     #[test]

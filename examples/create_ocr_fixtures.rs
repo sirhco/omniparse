@@ -16,15 +16,15 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use ab_glyph::{FontRef, PxScale, ScaleFont};
     use image::{DynamicImage, GrayImage, Luma};
-    use lopdf::{dictionary, Document, Object, Stream};
+    use lopdf::{Document, Object, Stream, dictionary};
     use std::fs;
     use std::io::Cursor;
     use std::path::{Path, PathBuf};
 
     let mut args = std::env::args().skip(1);
-    let font_path = args.next().unwrap_or_else(|| {
-        "/System/Library/Fonts/Supplemental/Arial.ttf".into()
-    });
+    let font_path = args
+        .next()
+        .unwrap_or_else(|| "/System/Library/Fonts/Supplemental/Arial.ttf".into());
     let out_dir = args.next().unwrap_or_else(|| "test_data/ocr".into());
     let out_dir: PathBuf = PathBuf::from(out_dir);
     fs::create_dir_all(&out_dir)?;
@@ -50,9 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         for (row, line) in lines.iter().enumerate() {
             let mut pen_x = pad as i32;
-            let pen_y = pad as i32
-                + (row as u32 * line_h) as i32
-                + scaled.ascent().ceil() as i32;
+            let pen_y = pad as i32 + (row as u32 * line_h) as i32 + scaled.ascent().ceil() as i32;
             for ch in line.chars() {
                 let glyph = scaled.scaled_glyph(ch);
                 let advance = scaled.h_advance(glyph.id);
@@ -87,8 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let dyn_img = DynamicImage::ImageLuma8(img.clone()).to_rgb8();
         let mut bytes: Vec<u8> = Vec::new();
         let mut cursor = Cursor::new(&mut bytes);
-        DynamicImage::ImageRgb8(dyn_img.clone())
-            .write_to(&mut cursor, image::ImageFormat::Jpeg)?;
+        DynamicImage::ImageRgb8(dyn_img.clone()).write_to(&mut cursor, image::ImageFormat::Jpeg)?;
         fs::write(path, &bytes)?;
         println!("wrote {} ({} KB)", path.display(), bytes.len() / 1024);
         Ok(bytes)
@@ -119,10 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ));
 
         let content = format!("q\n{w} 0 0 {h} 0 0 cm\n/Im0 Do\nQ");
-        let content_id = doc.add_object(Stream::new(
-            dictionary! {},
-            content.into_bytes(),
-        ));
+        let content_id = doc.add_object(Stream::new(dictionary! {}, content.into_bytes()));
 
         let resources_id = doc.add_object(dictionary! {
             "XObject" => dictionary! {
@@ -158,8 +152,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Pages" => Object::Reference(pages_id),
         });
 
-        doc.trailer
-            .set("Root", Object::Reference(catalog_id));
+        doc.trailer.set("Root", Object::Reference(catalog_id));
 
         doc.save(path)?;
         println!("wrote {}", path.display());

@@ -6,7 +6,7 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, FileSizeLimits};
+use crate::utils::security::{FileSizeLimits, validate_file_size};
 
 /// Parser for Microsoft PowerPoint PPT files (legacy OLE2 format)
 ///
@@ -21,16 +21,13 @@ impl Parser for PptParser {
     }
 
     fn supported_types(&self) -> &[&str] {
-        &[
-            "application/vnd.ms-powerpoint",
-            "application/ppt",
-        ]
+        &["application/vnd.ms-powerpoint", "application/ppt"]
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::PPT, "PPT")?;
-        
+
         // Validate OLE2 header
         if !is_ole2_file(data) {
             return Err(Error::ParseError(
@@ -68,16 +65,16 @@ fn extract_text(data: &[u8]) -> Result<String> {
     // A full implementation would parse the OLE2 structure and extract
     // the PowerPoint Document stream, then parse the various record types
     // to reconstruct slide text.
-    
+
     // Basic approach: scan for readable text sequences
     let text = extract_readable_text(data);
-    
+
     if text.trim().is_empty() {
         return Err(Error::ParseError(
             "Unable to extract text from PPT file. Full PPT parsing requires complex OLE2 structure analysis.".to_string(),
         ));
     }
-    
+
     Ok(text)
 }
 
@@ -90,10 +87,10 @@ fn extract_readable_text(data: &[u8]) -> String {
     let mut current_word = Vec::new();
     let mut slide_number = 0;
     let mut last_was_slide_marker = false;
-    
+
     for i in 0..data.len() {
         let byte = data[i];
-        
+
         // Check if byte is printable ASCII or common whitespace
         if (byte >= 32 && byte <= 126) || byte == b'\n' || byte == b'\r' || byte == b'\t' {
             current_word.push(byte);
@@ -118,7 +115,7 @@ fn extract_readable_text(data: &[u8]) -> String {
                         } else {
                             last_was_slide_marker = false;
                         }
-                        
+
                         text.push_str(&s);
                         text.push(' ');
                     }
@@ -138,7 +135,7 @@ fn extract_readable_text(data: &[u8]) -> String {
             current_word.clear();
         }
     }
-    
+
     // Handle any remaining text
     if current_word.len() >= 3 {
         if let Ok(s) = String::from_utf8(current_word) {
@@ -147,11 +144,9 @@ fn extract_readable_text(data: &[u8]) -> String {
             }
         }
     }
-    
+
     // Clean up the text
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Check if a string is likely to be actual text content
@@ -159,16 +154,16 @@ fn is_likely_text(s: &str) -> bool {
     if s.len() < 3 {
         return false;
     }
-    
+
     // Filter out common binary patterns
     if s.contains("Microsoft") && s.len() < 20 {
         return false; // Likely metadata, not content
     }
-    
+
     // Count alphabetic characters
     let alpha_count = s.chars().filter(|c| c.is_alphabetic()).count();
     let total_chars = s.chars().count();
-    
+
     // At least 50% should be alphabetic for it to be considered text
     alpha_count as f32 / total_chars as f32 >= 0.5
 }
@@ -179,7 +174,7 @@ fn should_add_slide_separator(s: &str, current_text: &str, last_was_marker: bool
     if last_was_marker {
         return false;
     }
-    
+
     // If we have substantial text already and find a title-like string
     if current_text.len() > 100 && s.len() > 10 && s.len() < 100 {
         // Check if it looks like a title (starts with capital, no lowercase at start)
@@ -190,7 +185,7 @@ fn should_add_slide_separator(s: &str, current_text: &str, last_was_marker: bool
             }
         }
     }
-    
+
     false
 }
 
@@ -200,7 +195,7 @@ fn should_add_slide_separator(s: &str, current_text: &str, last_was_marker: bool
 /// This includes document properties if available.
 fn extract_metadata(data: &[u8]) -> Result<Metadata> {
     let mut metadata = Metadata::new();
-    
+
     // Add a note about limited support
     metadata.insert(
         "parser_note".to_string(),
@@ -208,7 +203,7 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
             "Basic PPT support - full parsing requires OLE2 structure analysis".to_string(),
         ),
     );
-    
+
     // Try to extract basic properties from OLE2 structure
     if let Ok(ole_metadata) = extract_ole2_metadata(data) {
         // Merge OLE2 metadata into our metadata
@@ -216,7 +211,7 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
             metadata.insert(key, value);
         }
     }
-    
+
     // Try to estimate slide count from the data
     if let Some(slide_count) = estimate_slide_count(data) {
         metadata.insert(
@@ -224,7 +219,7 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
             MetadataValue::Number(slide_count as i64),
         );
     }
-    
+
     Ok(metadata)
 }
 
@@ -235,9 +230,9 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
 fn estimate_slide_count(data: &[u8]) -> Option<usize> {
     // Look for PowerPoint slide markers in the binary data
     // This is a simplified heuristic approach
-    
+
     let mut slide_markers = 0;
-    
+
     // Search for common slide-related byte patterns
     // PowerPoint files often have specific record types for slides
     for i in 0..data.len().saturating_sub(4) {
@@ -248,7 +243,7 @@ fn estimate_slide_count(data: &[u8]) -> Option<usize> {
             slide_markers += 1;
         }
     }
-    
+
     // If we found markers, estimate slides (with some filtering)
     if slide_markers > 0 {
         // Typically there are multiple markers per slide, so divide by a factor
@@ -265,35 +260,35 @@ fn estimate_slide_count(data: &[u8]) -> Option<usize> {
 /// properties from the SummaryInformation stream if present.
 fn extract_ole2_metadata(data: &[u8]) -> Result<Vec<(String, MetadataValue)>> {
     let mut metadata = Vec::new();
-    
+
     // Basic OLE2 structure parsing
     // The OLE2 format is complex, so this is a simplified approach
     // that looks for common property patterns
-    
+
     // Look for common metadata strings in the binary data
     // This is a heuristic approach that works for many PPT files
-    
+
     // Try to find title
     if let Some(title) = extract_property_string(data, b"Title") {
         if !title.is_empty() && title.len() < 200 {
             metadata.push(("title".to_string(), MetadataValue::Text(title)));
         }
     }
-    
+
     // Try to find author
     if let Some(author) = extract_property_string(data, b"Author") {
         if !author.is_empty() && author.len() < 200 {
             metadata.push(("author".to_string(), MetadataValue::Text(author)));
         }
     }
-    
+
     // Try to find subject
     if let Some(subject) = extract_property_string(data, b"Subject") {
         if !subject.is_empty() && subject.len() < 200 {
             metadata.push(("subject".to_string(), MetadataValue::Text(subject)));
         }
     }
-    
+
     Ok(metadata)
 }
 
@@ -308,14 +303,14 @@ fn extract_property_string(data: &[u8], property_name: &[u8]) -> Option<String> 
             // Found the property name, try to extract the value
             // Skip ahead past the property name and some bytes
             let start = i + property_name.len();
-            
+
             // Look for a string in the next 100 bytes
             for offset in 0..100 {
                 let pos = start + offset;
                 if pos >= data.len() {
                     break;
                 }
-                
+
                 // Try to extract a null-terminated string
                 if let Some(value) = extract_null_terminated_string(&data[pos..], 100) {
                     if value.len() >= 2 && is_likely_text(&value) {
@@ -325,14 +320,14 @@ fn extract_property_string(data: &[u8], property_name: &[u8]) -> Option<String> 
             }
         }
     }
-    
+
     None
 }
 
 /// Extract a null-terminated string from binary data
 fn extract_null_terminated_string(data: &[u8], max_len: usize) -> Option<String> {
     let mut bytes = Vec::new();
-    
+
     for &byte in data.iter().take(max_len) {
         if byte == 0 {
             break;
@@ -344,7 +339,7 @@ fn extract_null_terminated_string(data: &[u8], max_len: usize) -> Option<String>
             break;
         }
     }
-    
+
     if bytes.len() >= 2 {
         String::from_utf8(bytes).ok()
     } else {
@@ -374,7 +369,7 @@ mod tests {
     fn test_ole2_detection() {
         let ole2_header = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
         assert!(is_ole2_file(&ole2_header));
-        
+
         let invalid_header = vec![0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
         assert!(!is_ole2_file(&invalid_header));
     }

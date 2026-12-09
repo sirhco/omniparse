@@ -60,31 +60,31 @@ pub struct FileSizeLimits;
 impl FileSizeLimits {
     /// Maximum size for HTML files (10 MB)
     pub const HTML: usize = 10 * 1024 * 1024;
-    
+
     /// Maximum size for CSS files (5 MB)
     pub const CSS: usize = 5 * 1024 * 1024;
-    
+
     /// Maximum size for RTF files (20 MB)
     pub const RTF: usize = 20 * 1024 * 1024;
-    
+
     /// Maximum size for XLSX files (100 MB)
     pub const XLSX: usize = 100 * 1024 * 1024;
-    
+
     /// Maximum size for PPTX files (100 MB)
     pub const PPTX: usize = 100 * 1024 * 1024;
-    
+
     /// Maximum size for ODS files (100 MB)
     pub const ODS: usize = 100 * 1024 * 1024;
-    
+
     /// Maximum size for ODP files (100 MB)
     pub const ODP: usize = 100 * 1024 * 1024;
-    
+
     /// Maximum size for XLS files (50 MB)
     pub const XLS: usize = 50 * 1024 * 1024;
-    
+
     /// Maximum size for DOC files (50 MB)
     pub const DOC: usize = 50 * 1024 * 1024;
-    
+
     /// Maximum size for PPT files (50 MB)
     pub const PPT: usize = 50 * 1024 * 1024;
 }
@@ -126,35 +126,33 @@ pub fn validate_file_size(data: &[u8], max_size: usize, format_name: &str) -> Re
 pub fn check_zip_bomb(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<()> {
     let mut total_uncompressed: u64 = 0;
     let mut total_compressed: u64 = 0;
-    
+
     for i in 0..archive.len() {
         if let Ok(file) = archive.by_index(i) {
             total_uncompressed += file.size();
             total_compressed += file.compressed_size();
         }
     }
-    
+
     // Check if total uncompressed size exceeds limit
     if total_uncompressed > MAX_UNCOMPRESSED_SIZE {
         return Err(Error::ParseError(format!(
             "Potential ZIP bomb detected: uncompressed size ({} bytes) exceeds maximum allowed ({} bytes)",
-            total_uncompressed,
-            MAX_UNCOMPRESSED_SIZE
+            total_uncompressed, MAX_UNCOMPRESSED_SIZE
         )));
     }
-    
+
     // Check decompression ratio (avoid division by zero)
     if total_compressed > 0 {
         let ratio = total_uncompressed as f64 / total_compressed as f64;
         if ratio > MAX_DECOMPRESSION_RATIO {
             return Err(Error::ParseError(format!(
                 "Potential ZIP bomb detected: decompression ratio ({:.2}) exceeds maximum allowed ({:.2})",
-                ratio,
-                MAX_DECOMPRESSION_RATIO
+                ratio, MAX_DECOMPRESSION_RATIO
             )));
         }
     }
-    
+
     Ok(())
 }
 
@@ -178,21 +176,20 @@ const MAX_ENTITY_COUNT: usize = 10000;
 pub fn check_xml_bomb(xml_content: &str) -> Result<()> {
     // Count entity declarations
     let entity_count = xml_content.matches("<!ENTITY").count();
-    
+
     if entity_count > MAX_ENTITY_COUNT {
         return Err(Error::ParseError(format!(
             "Potential XML bomb detected: entity count ({}) exceeds maximum allowed ({})",
-            entity_count,
-            MAX_ENTITY_COUNT
+            entity_count, MAX_ENTITY_COUNT
         )));
     }
-    
+
     // Check for nested entity references (simplified check)
     // Look for patterns like &entity1; inside entity definitions
     if entity_count > 0 {
         let mut depth = 0;
         let lines: Vec<&str> = xml_content.lines().collect();
-        
+
         for line in lines {
             if line.contains("<!ENTITY") {
                 // Count entity references in this entity definition
@@ -200,15 +197,14 @@ pub fn check_xml_bomb(xml_content: &str) -> Result<()> {
                 if ref_count > MAX_ENTITY_DEPTH {
                     return Err(Error::ParseError(format!(
                         "Potential XML bomb detected: entity reference depth ({}) exceeds maximum allowed ({})",
-                        ref_count,
-                        MAX_ENTITY_DEPTH
+                        ref_count, MAX_ENTITY_DEPTH
                     )));
                 }
                 depth = depth.max(ref_count);
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -226,13 +222,12 @@ pub fn check_xml_bomb(xml_content: &str) -> Result<()> {
 /// * `Err(Error::CorruptedFile)` if the structure is invalid
 pub fn validate_zip_structure(data: &[u8], expected_files: Option<&[&str]>) -> Result<()> {
     let cursor = Cursor::new(data);
-    let mut archive = ZipArchive::new(cursor).map_err(|e| {
-        Error::CorruptedFile(format!("Invalid ZIP structure: {}", e))
-    })?;
-    
+    let mut archive = ZipArchive::new(cursor)
+        .map_err(|e| Error::CorruptedFile(format!("Invalid ZIP structure: {}", e)))?;
+
     // Check for ZIP bomb before proceeding
     check_zip_bomb(&mut archive)?;
-    
+
     // If expected files are specified, verify they exist
     if let Some(files) = expected_files {
         for expected_file in files {
@@ -244,7 +239,7 @@ pub fn validate_zip_structure(data: &[u8], expected_files: Option<&[&str]>) -> R
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -287,7 +282,7 @@ mod tests {
             xml.push_str(&format!("<!ENTITY entity{} \"value\">\n", i));
         }
         xml.push_str("]>\n<root></root>");
-        
+
         let result = check_xml_bomb(&xml);
         assert!(result.is_err());
         if let Err(Error::ParseError(msg)) = result {

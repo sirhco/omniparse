@@ -6,7 +6,7 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, FileSizeLimits};
+use crate::utils::security::{FileSizeLimits, validate_file_size};
 
 /// Parser for Microsoft Word DOC files (legacy OLE2 format)
 ///
@@ -21,16 +21,13 @@ impl Parser for DocParser {
     }
 
     fn supported_types(&self) -> &[&str] {
-        &[
-            "application/msword",
-            "application/doc",
-        ]
+        &["application/msword", "application/doc"]
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::DOC, "DOC")?;
-        
+
         // Validate OLE2 header
         if !is_ole2_file(data) {
             return Err(Error::ParseError(
@@ -68,16 +65,16 @@ fn extract_text(data: &[u8]) -> Result<String> {
     // A full implementation would parse the OLE2 structure and extract
     // the WordDocument stream, then parse the FIB (File Information Block)
     // and piece table to reconstruct the text.
-    
+
     // Basic approach: scan for readable text sequences
     let text = extract_readable_text(data);
-    
+
     if text.trim().is_empty() {
         return Err(Error::ParseError(
             "Unable to extract text from DOC file. Full DOC parsing requires complex OLE2 structure analysis.".to_string(),
         ));
     }
-    
+
     Ok(text)
 }
 
@@ -88,7 +85,7 @@ fn extract_text(data: &[u8]) -> Result<String> {
 fn extract_readable_text(data: &[u8]) -> String {
     let mut text = String::new();
     let mut current_word = Vec::new();
-    
+
     for &byte in data {
         // Check if byte is printable ASCII or common whitespace
         if (byte >= 32 && byte <= 126) || byte == b'\n' || byte == b'\r' || byte == b'\t' {
@@ -119,7 +116,7 @@ fn extract_readable_text(data: &[u8]) -> String {
             current_word.clear();
         }
     }
-    
+
     // Handle any remaining text
     if current_word.len() >= 3 {
         if let Ok(s) = String::from_utf8(current_word) {
@@ -128,11 +125,9 @@ fn extract_readable_text(data: &[u8]) -> String {
             }
         }
     }
-    
+
     // Clean up the text
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Check if a string is likely to be actual text content
@@ -140,11 +135,11 @@ fn is_likely_text(s: &str) -> bool {
     if s.len() < 3 {
         return false;
     }
-    
+
     // Count alphabetic characters
     let alpha_count = s.chars().filter(|c| c.is_alphabetic()).count();
     let total_chars = s.chars().count();
-    
+
     // At least 50% should be alphabetic for it to be considered text
     alpha_count as f32 / total_chars as f32 >= 0.5
 }
@@ -155,7 +150,7 @@ fn is_likely_text(s: &str) -> bool {
 /// This includes document properties if available.
 fn extract_metadata(data: &[u8]) -> Result<Metadata> {
     let mut metadata = Metadata::new();
-    
+
     // Add a note about limited support
     metadata.insert(
         "parser_note".to_string(),
@@ -163,7 +158,7 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
             "Basic DOC support - full parsing requires OLE2 structure analysis".to_string(),
         ),
     );
-    
+
     // Try to extract basic properties from OLE2 structure
     if let Ok(ole_metadata) = extract_ole2_metadata(data) {
         // Merge OLE2 metadata into our metadata
@@ -171,7 +166,7 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
             metadata.insert(key, value);
         }
     }
-    
+
     Ok(metadata)
 }
 
@@ -181,35 +176,35 @@ fn extract_metadata(data: &[u8]) -> Result<Metadata> {
 /// properties from the SummaryInformation stream if present.
 fn extract_ole2_metadata(data: &[u8]) -> Result<Vec<(String, MetadataValue)>> {
     let mut metadata = Vec::new();
-    
+
     // Basic OLE2 structure parsing
     // The OLE2 format is complex, so this is a simplified approach
     // that looks for common property patterns
-    
+
     // Look for common metadata strings in the binary data
     // This is a heuristic approach that works for many DOC files
-    
+
     // Try to find title (often appears near the beginning after certain markers)
     if let Some(title) = extract_property_string(data, b"Title") {
         if !title.is_empty() && title.len() < 200 {
             metadata.push(("title".to_string(), MetadataValue::Text(title)));
         }
     }
-    
+
     // Try to find author
     if let Some(author) = extract_property_string(data, b"Author") {
         if !author.is_empty() && author.len() < 200 {
             metadata.push(("author".to_string(), MetadataValue::Text(author)));
         }
     }
-    
+
     // Try to find subject
     if let Some(subject) = extract_property_string(data, b"Subject") {
         if !subject.is_empty() && subject.len() < 200 {
             metadata.push(("subject".to_string(), MetadataValue::Text(subject)));
         }
     }
-    
+
     Ok(metadata)
 }
 
@@ -224,14 +219,14 @@ fn extract_property_string(data: &[u8], property_name: &[u8]) -> Option<String> 
             // Found the property name, try to extract the value
             // Skip ahead past the property name and some bytes
             let start = i + property_name.len();
-            
+
             // Look for a string in the next 100 bytes
             for offset in 0..100 {
                 let pos = start + offset;
                 if pos >= data.len() {
                     break;
                 }
-                
+
                 // Try to extract a null-terminated string
                 if let Some(value) = extract_null_terminated_string(&data[pos..], 100) {
                     if value.len() >= 2 && is_likely_text(&value) {
@@ -241,14 +236,14 @@ fn extract_property_string(data: &[u8], property_name: &[u8]) -> Option<String> 
             }
         }
     }
-    
+
     None
 }
 
 /// Extract a null-terminated string from binary data
 fn extract_null_terminated_string(data: &[u8], max_len: usize) -> Option<String> {
     let mut bytes = Vec::new();
-    
+
     for &byte in data.iter().take(max_len) {
         if byte == 0 {
             break;
@@ -260,7 +255,7 @@ fn extract_null_terminated_string(data: &[u8], max_len: usize) -> Option<String>
             break;
         }
     }
-    
+
     if bytes.len() >= 2 {
         String::from_utf8(bytes).ok()
     } else {
@@ -290,7 +285,7 @@ mod tests {
     fn test_ole2_detection() {
         let ole2_header = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
         assert!(is_ole2_file(&ole2_header));
-        
+
         let invalid_header = vec![0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
         assert!(!is_ole2_file(&invalid_header));
     }

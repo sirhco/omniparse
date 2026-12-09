@@ -2,8 +2,8 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, validate_zip_structure, FileSizeLimits};
-use calamine::{open_workbook_auto_from_rs, Data, Reader, Sheets};
+use crate::utils::security::{FileSizeLimits, validate_file_size, validate_zip_structure};
+use calamine::{Data, Reader, Sheets, open_workbook_auto_from_rs};
 use std::io::Cursor;
 
 /// Parser for Microsoft Excel XLSX files
@@ -116,10 +116,10 @@ impl Parser for XlsxParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::XLSX, "XLSX")?;
-        
+
         // Validate ZIP structure and check for ZIP bombs
         validate_zip_structure(data, Some(&["[Content_Types].xml"]))?;
-        
+
         // Create a cursor from the data
         let cursor = Cursor::new(data.to_vec());
 
@@ -156,7 +156,9 @@ mod tests {
     fn test_supported_types() {
         let parser = XlsxParser;
         let types = parser.supported_types();
-        assert!(types.contains(&"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        assert!(
+            types.contains(&"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        );
         assert!(types.contains(&"application/xlsx"));
     }
 
@@ -170,8 +172,11 @@ mod tests {
     fn test_error_handling_invalid_data() {
         let parser = XlsxParser;
         let invalid_data = b"This is not an XLSX file";
-        let result = parser.parse(invalid_data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        
+        let result = parser.parse(
+            invalid_data,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+
         // Should return an error for invalid data
         assert!(result.is_err(), "Expected error for invalid XLSX data");
     }
@@ -180,8 +185,11 @@ mod tests {
     fn test_error_handling_empty_data() {
         let parser = XlsxParser;
         let empty_data = b"";
-        let result = parser.parse(empty_data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        
+        let result = parser.parse(
+            empty_data,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+
         // Should return an error for empty data
         assert!(result.is_err(), "Expected error for empty XLSX data");
     }

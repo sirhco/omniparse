@@ -2,8 +2,8 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::utils::security::{validate_file_size, FileSizeLimits};
-use calamine::{open_workbook_auto_from_rs, Data, Reader};
+use crate::utils::security::{FileSizeLimits, validate_file_size};
+use calamine::{Data, Reader, open_workbook_auto_from_rs};
 use std::io::Cursor;
 use std::panic;
 
@@ -105,20 +105,17 @@ impl Parser for XlsParser {
     }
 
     fn supported_types(&self) -> &[&str] {
-        &[
-            "application/vnd.ms-excel",
-            "application/xls",
-        ]
+        &["application/vnd.ms-excel", "application/xls"]
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         // Validate file size
         validate_file_size(data, FileSizeLimits::XLS, "XLS")?;
-        
+
         // Check if file is large enough to be a valid XLS file
         if data.len() < 1024 {
             return Err(Error::CorruptedFile(
-                "File too small to be a valid XLS file".to_string()
+                "File too small to be a valid XLS file".to_string(),
             ));
         }
 
@@ -134,17 +131,19 @@ impl Parser for XlsParser {
             Ok(Ok(wb)) => wb,
             Ok(Err(e)) => {
                 let error_msg = e.to_string();
-                return Err(if error_msg.contains("password") || error_msg.contains("encrypted") {
-                    Error::ParseError("File is password-protected or encrypted".to_string())
-                } else if error_msg.contains("corrupt") || error_msg.contains("invalid") {
-                    Error::CorruptedFile(format!("Corrupted XLS file: {}", error_msg))
-                } else {
-                    Error::ParseError(format!("Failed to parse XLS: {}", error_msg))
-                });
+                return Err(
+                    if error_msg.contains("password") || error_msg.contains("encrypted") {
+                        Error::ParseError("File is password-protected or encrypted".to_string())
+                    } else if error_msg.contains("corrupt") || error_msg.contains("invalid") {
+                        Error::CorruptedFile(format!("Corrupted XLS file: {}", error_msg))
+                    } else {
+                        Error::ParseError(format!("Failed to parse XLS: {}", error_msg))
+                    },
+                );
             }
             Err(_) => {
                 return Err(Error::CorruptedFile(
-                    "Corrupted or incomplete XLS file structure (panic during parsing)".to_string()
+                    "Corrupted or incomplete XLS file structure (panic during parsing)".to_string(),
                 ));
             }
         };
@@ -159,7 +158,7 @@ impl Parser for XlsParser {
             Ok(Err(e)) => return Err(e),
             Err(_) => {
                 return Err(Error::CorruptedFile(
-                    "Corrupted XLS file structure (panic during content extraction)".to_string()
+                    "Corrupted XLS file structure (panic during content extraction)".to_string(),
                 ));
             }
         };

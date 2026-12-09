@@ -108,25 +108,27 @@ impl Extractor {
     /// ```
     pub fn extract_from_path(&self, path: impl AsRef<Path>) -> Result<ExtractionResult> {
         let path = path.as_ref();
-        
+
         // Detect the file type
         let detection = self.detector.detect_from_path(path)?;
-        
+
         // Get the appropriate parser
-        let parser = self.registry.get_parser(&detection.mime_type)
+        let parser = self
+            .registry
+            .get_parser(&detection.mime_type)
             .ok_or_else(|| Error::UnsupportedFormat(detection.mime_type.clone()))?;
-        
+
         // Open the file and create a buffered reader
         let file = File::open(path)?;
         let mut reader = BufReader::new(file);
-        
+
         // Parse the file using the streaming interface
         let mut result = parser.parse_stream(&mut reader, &detection.mime_type)?;
-        
+
         // Update the result with detection information
         result.detection_confidence = detection.confidence;
         result.mime_type = detection.mime_type;
-        
+
         Ok(result)
     }
 
@@ -166,7 +168,11 @@ impl Extractor {
     /// let result = extractor.extract_from_bytes(&data, Some("application/json"))?;
     /// # Ok::<(), omniparse::Error>(())
     /// ```
-    pub fn extract_from_bytes(&self, data: &[u8], mime_hint: Option<&str>) -> Result<ExtractionResult> {
+    pub fn extract_from_bytes(
+        &self,
+        data: &[u8],
+        mime_hint: Option<&str>,
+    ) -> Result<ExtractionResult> {
         // Determine the MIME type
         let mime_type = if let Some(hint) = mime_hint {
             hint.to_string()
@@ -174,17 +180,19 @@ impl Extractor {
             let detection = self.detector.detect_from_bytes(data);
             detection.mime_type
         };
-        
+
         // Get the appropriate parser
-        let parser = self.registry.get_parser(&mime_type)
+        let parser = self
+            .registry
+            .get_parser(&mime_type)
             .ok_or_else(|| Error::UnsupportedFormat(mime_type.clone()))?;
-        
+
         // Parse the data
         let mut result = parser.parse(data, &mime_type)?;
-        
+
         // Set the MIME type in the result
         result.mime_type = mime_type;
-        
+
         Ok(result)
     }
 }

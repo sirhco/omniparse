@@ -46,7 +46,7 @@ pub enum Error {
     /// a file cannot be opened, read, or when permissions are insufficient.
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
-    
+
     /// The file format is not supported
     ///
     /// This error indicates that the detected MIME type does not have a registered
@@ -64,28 +64,28 @@ pub enum Error {
     /// ```
     #[error("Unsupported format: {0}")]
     UnsupportedFormat(String),
-    
+
     /// The file appears to be corrupted or malformed
     ///
     /// This error is returned when a file's structure is invalid or doesn't conform
     /// to the expected format specification, even though the type was correctly detected.
     #[error("Corrupted file: {0}")]
     CorruptedFile(String),
-    
+
     /// Error occurred while parsing the file
     ///
     /// This is a general parsing error that occurs when the parser encounters
     /// unexpected data or cannot process the file content.
     #[error("Parse error: {0}")]
     ParseError(String),
-    
+
     /// Failed to detect the file type
     ///
     /// This error is returned when the type detection system cannot determine
     /// the file's MIME type using magic bytes, content analysis, or extension.
     #[error("Detection failed: {0}")]
     DetectionFailed(String),
-    
+
     /// Partial extraction succeeded but with errors
     ///
     /// This error indicates that some content was successfully extracted, but

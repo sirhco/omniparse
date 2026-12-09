@@ -100,9 +100,11 @@ const DATETIME_TAGS: &[(Tag, &str)] = &[
 
 fn first_string(value: &Value) -> Option<String> {
     match value {
-        Value::Ascii(vs) => vs
-            .first()
-            .map(|bytes| String::from_utf8_lossy(bytes).trim_end_matches('\0').to_string()),
+        Value::Ascii(vs) => vs.first().map(|bytes| {
+            String::from_utf8_lossy(bytes)
+                .trim_end_matches('\0')
+                .to_string()
+        }),
         _ => Some(value.display_as(Tag::Software).to_string()),
     }
 }

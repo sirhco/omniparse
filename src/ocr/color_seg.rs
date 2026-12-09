@@ -159,7 +159,11 @@ pub fn pick_text_centroid(img: &DynamicImage, centroids: &[[f32; 3]]) -> Option<
 
     // Fallback: darkest centroid overall.
     let darkest_idx = (0..centroids.len())
-        .min_by(|&a, &b| luma(&centroids[a]).partial_cmp(&luma(&centroids[b])).unwrap())
+        .min_by(|&a, &b| {
+            luma(&centroids[a])
+                .partial_cmp(&luma(&centroids[b]))
+                .unwrap()
+        })
         .unwrap();
     Some(centroids[darkest_idx])
 }

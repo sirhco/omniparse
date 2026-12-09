@@ -14,8 +14,11 @@ use std::path::PathBuf;
 #[derive(Parser, Debug)]
 #[command(name = "omniparse")]
 #[command(version)]
-#[command(about = "A Rust toolkit for detecting and extracting metadata, text, and content from various file formats")]
-#[command(long_about = "Omniparse - Extract text and metadata from 35+ file formats\n\n\
+#[command(
+    about = "A Rust toolkit for detecting and extracting metadata, text, and content from various file formats"
+)]
+#[command(
+    long_about = "Omniparse - Extract text and metadata from 35+ file formats\n\n\
 Supported formats:\n\
   Text: TXT, JSON, CSV, XML, HTML, CSS, RTF\n\
   Documents: PDF, DOCX, DOC, XLSX, XLS, PPTX, PPT, ODT, ODS, ODP\n\
@@ -27,7 +30,8 @@ Examples:\n\
   omniparse --metadata-only spreadsheet.xlsx\n\
   omniparse --parallel *.pdf *.docx\n\
   omniparse models download           # pre-fetch ML OCR models\n\
-  omniparse models verify             # check sha256 of cached models")]
+  omniparse models verify             # check sha256 of cached models"
+)]
 #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct Cli {
     /// Optional subcommand. When absent, the bare extraction flow runs over

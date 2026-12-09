@@ -25,7 +25,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
-use std::io::{self, Read, BufReader};
+use std::io::{self, BufReader, Read};
 
 /// Default memory limit for streaming operations (100 MB)
 pub const DEFAULT_MEMORY_LIMIT: usize = 100 * 1024 * 1024;
@@ -295,16 +295,16 @@ where
     F: FnMut(&[u8]) -> io::Result<()>,
 {
     let mut buffer = vec![0u8; chunk_size];
-    
+
     loop {
         let n = reader.read(&mut buffer)?;
         if n == 0 {
             break;
         }
-        
+
         callback(&buffer[..n])?;
     }
-    
+
     Ok(())
 }
 
@@ -361,10 +361,10 @@ mod tests {
         let data = b"Hello, World!";
         let cursor = Cursor::new(data);
         let mut limited = LimitedReader::new(cursor, 100);
-        
+
         let mut buffer = Vec::new();
         limited.read_to_end(&mut buffer).unwrap();
-        
+
         assert_eq!(buffer, data);
         assert_eq!(limited.bytes_read(), data.len());
         assert!(!limited.is_limit_reached());
@@ -375,10 +375,10 @@ mod tests {
         let data = vec![0u8; 1000];
         let cursor = Cursor::new(data);
         let mut limited = LimitedReader::new(cursor, 100);
-        
+
         let mut buffer = Vec::new();
         let result = limited.read_to_end(&mut buffer);
-        
+
         assert!(result.is_err());
         assert_eq!(limited.bytes_read(), 100);
         assert!(limited.is_limit_reached());
@@ -388,7 +388,7 @@ mod tests {
     fn test_read_with_limit() {
         let data = b"Hello, World!";
         let cursor = Cursor::new(data);
-        
+
         let result = read_with_limit(cursor, 100).unwrap();
         assert_eq!(result, data);
     }
@@ -397,13 +397,14 @@ mod tests {
     fn test_read_chunks() {
         let data = b"Hello, World!";
         let cursor = Cursor::new(data);
-        
+
         let mut collected = Vec::new();
         read_chunks(cursor, 5, |chunk| {
             collected.extend_from_slice(chunk);
             Ok(())
-        }).unwrap();
-        
+        })
+        .unwrap();
+
         assert_eq!(collected, data);
     }
 }

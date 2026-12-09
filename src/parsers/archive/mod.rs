@@ -1,7 +1,7 @@
 //! Archive format parsers
 
-mod zip;
 mod tar;
+mod zip;
 
-pub use self::zip::ZipParser;
 pub use self::tar::TarParser;
+pub use self::zip::ZipParser;

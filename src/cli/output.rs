@@ -107,14 +107,18 @@ fn format_text<W: Write + ?Sized>(
     metadata_only: bool,
 ) -> std::io::Result<()> {
     writeln!(writer, "MIME Type: {}", result.mime_type)?;
-    writeln!(writer, "Detection Confidence: {:.2}", result.detection_confidence)?;
+    writeln!(
+        writer,
+        "Detection Confidence: {:.2}",
+        result.detection_confidence
+    )?;
     writeln!(writer)?;
-    
+
     // Metadata section
     writeln!(writer, "Metadata:")?;
     format_metadata_text(writer, &result.metadata)?;
     writeln!(writer)?;
-    
+
     // Content section (unless metadata-only)
     if !metadata_only {
         writeln!(writer, "Content:")?;
@@ -130,14 +134,17 @@ fn format_text<W: Write + ?Sized>(
             }
         }
     }
-    
+
     Ok(())
 }
 
-fn format_metadata_text<W: Write + ?Sized>(writer: &mut W, metadata: &Metadata) -> std::io::Result<()> {
+fn format_metadata_text<W: Write + ?Sized>(
+    writer: &mut W,
+    metadata: &Metadata,
+) -> std::io::Result<()> {
     let mut keys: Vec<_> = metadata.keys().collect();
     keys.sort();
-    
+
     if keys.is_empty() {
         writeln!(writer, "  (none)")?;
     } else {
@@ -149,7 +156,7 @@ fn format_metadata_text<W: Write + ?Sized>(writer: &mut W, metadata: &Metadata) 
             }
         }
     }
-    
+
     Ok(())
 }
 
@@ -220,18 +227,18 @@ fn format_json<W: Write + ?Sized>(
             Content::None => JsonContent::None,
         })
     };
-    
+
     let output = JsonExtractionOutput {
         mime_type: &result.mime_type,
         detection_confidence: result.detection_confidence,
         metadata: &result.metadata,
         content,
     };
-    
+
     serde_json::to_writer_pretty(&mut *writer, &output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
     writeln!(writer)?;
-    
+
     Ok(())
 }
 
@@ -252,17 +259,17 @@ fn format_detection_json<W: Write + ?Sized>(
         omniparse::detection::DetectionMethod::Extension => "extension",
         omniparse::detection::DetectionMethod::Unknown => "unknown",
     };
-    
+
     let output = JsonDetectionOutput {
         mime_type: &result.mime_type,
         confidence: result.confidence,
         detected_by,
     };
-    
+
     serde_json::to_writer_pretty(&mut *writer, &output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
     writeln!(writer)?;
-    
+
     Ok(())
 }
 
@@ -282,17 +289,17 @@ fn format_yaml<W: Write + ?Sized>(
             Content::None => JsonContent::None,
         })
     };
-    
+
     let output = JsonExtractionOutput {
         mime_type: &result.mime_type,
         detection_confidence: result.detection_confidence,
         metadata: &result.metadata,
         content,
     };
-    
+
     serde_yaml::to_writer(writer, &output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     Ok(())
 }
 
@@ -306,15 +313,15 @@ fn format_detection_yaml<W: Write + ?Sized>(
         omniparse::detection::DetectionMethod::Extension => "extension",
         omniparse::detection::DetectionMethod::Unknown => "unknown",
     };
-    
+
     let output = JsonDetectionOutput {
         mime_type: &result.mime_type,
         confidence: result.confidence,
         detected_by,
     };
-    
+
     serde_yaml::to_writer(writer, &output)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    
+
     Ok(())
 }

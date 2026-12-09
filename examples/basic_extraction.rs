@@ -8,27 +8,30 @@
 //! cargo run --example basic_extraction
 //! ```
 
-use omniparse::{extract_from_path, Content};
+use omniparse::{Content, extract_from_path};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // You can change this to any file you want to test
     let file_path = "test_data/text/sample.txt";
-    
+
     println!("Extracting content from: {}", file_path);
     println!("{}", "=".repeat(60));
-    
+
     // Extract content from the file
     let result = extract_from_path(file_path)?;
-    
+
     // Display the detected MIME type
     println!("\n📄 MIME Type: {}", result.mime_type);
-    println!("🎯 Detection Confidence: {:.2}%", result.detection_confidence * 100.0);
-    
+    println!(
+        "🎯 Detection Confidence: {:.2}%",
+        result.detection_confidence * 100.0
+    );
+
     // Display metadata
     println!("\n📋 Metadata:");
     let mut keys: Vec<_> = result.metadata.keys().collect();
     keys.sort();
-    
+
     if keys.is_empty() {
         println!("  (no metadata available)");
     } else {
@@ -38,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    
+
     // Display common metadata fields using convenience methods
     if let Some(title) = result.metadata.title() {
         println!("\n📖 Title: {}", title);
@@ -52,13 +55,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(modified) = result.metadata.modified() {
         println!("🔄 Modified: {}", modified);
     }
-    
+
     // Display content
     println!("\n📝 Content:");
     match result.content {
         Content::Text(text) => {
             let preview = if text.len() > 500 {
-                format!("{}... (truncated, {} total characters)", &text[..500], text.len())
+                format!(
+                    "{}... (truncated, {} total characters)",
+                    &text[..500],
+                    text.len()
+                )
             } else {
                 text
             };
@@ -71,9 +78,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("  [No content extracted]");
         }
     }
-    
+
     println!("\n{}", "=".repeat(60));
     println!("✅ Extraction complete!");
-    
+
     Ok(())
 }

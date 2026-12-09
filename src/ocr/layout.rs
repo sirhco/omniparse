@@ -89,11 +89,7 @@ pub fn iou(a: &TextRegion, b: &TextRegion) -> f32 {
     }
     let inter = ((ix1 - ix0) * (iy1 - iy0)) as f32;
     let union = (a.area() + b.area()) as f32 - inter;
-    if union <= 0.0 {
-        0.0
-    } else {
-        inter / union
-    }
+    if union <= 0.0 { 0.0 } else { inter / union }
 }
 
 /// Non-max suppression over region candidates. Keeps the larger of each
@@ -138,7 +134,11 @@ pub fn filter_text_regions(
 
 /// Merge two region lists with NMS. Use to combine the output of multiple
 /// analyzers (CCA + SWT + MSER) into a de-duplicated candidate set.
-pub fn merge_regions(a: Vec<TextRegion>, b: Vec<TextRegion>, iou_threshold: f32) -> Vec<TextRegion> {
+pub fn merge_regions(
+    a: Vec<TextRegion>,
+    b: Vec<TextRegion>,
+    iou_threshold: f32,
+) -> Vec<TextRegion> {
     let mut combined = a;
     combined.extend(b);
     nms_regions(combined, iou_threshold)
@@ -229,7 +229,11 @@ pub fn filter_text_lines(regions: Vec<TextRegion>) -> Vec<TextRegion> {
         let mean = heights.iter().sum::<f32>() / heights.len() as f32;
         let var = heights.iter().map(|h| (h - mean).powi(2)).sum::<f32>() / heights.len() as f32;
         let std = var.sqrt();
-        let cv = if mean > 0.0 { std / mean } else { f32::INFINITY };
+        let cv = if mean > 0.0 {
+            std / mean
+        } else {
+            f32::INFINITY
+        };
         if cv > 0.5 {
             continue;
         }
@@ -298,7 +302,11 @@ pub fn filter_by_stroke_width_constancy(
             let mean = sum / count as f64;
             let var = (sum_sq / count as f64) - mean * mean;
             let std = var.max(0.0).sqrt();
-            let cv = if mean > 0.0 { (std / mean) as f32 } else { f32::INFINITY };
+            let cv = if mean > 0.0 {
+                (std / mean) as f32
+            } else {
+                f32::INFINITY
+            };
             cv <= max_cv
         })
         .collect()

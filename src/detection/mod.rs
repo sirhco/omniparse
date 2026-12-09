@@ -28,8 +28,8 @@
 //! # Ok::<(), omniparse::Error>(())
 //! ```
 
+pub mod confidence;
 pub mod detector;
 pub mod magic;
-pub mod confidence;
 
 pub use detector::{DetectionMethod, DetectionResult, Detector, TypeDetector};

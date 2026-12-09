@@ -2,7 +2,7 @@
 //! archive path-traversal detection.
 
 use omniparse::{
-    extract_from_bytes, is_mime_supported, supported_mime_types, Content, MetadataValue,
+    Content, MetadataValue, extract_from_bytes, is_mime_supported, supported_mime_types,
 };
 
 #[test]
@@ -26,8 +26,11 @@ fn jpeg_exif_values_never_use_placeholder_strings() {
     use image::{DynamicImage, RgbImage};
     let mut buf = Vec::new();
     let img = DynamicImage::ImageRgb8(RgbImage::new(4, 4));
-    img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Jpeg)
-        .expect("encode jpeg");
+    img.write_to(
+        &mut std::io::Cursor::new(&mut buf),
+        image::ImageFormat::Jpeg,
+    )
+    .expect("encode jpeg");
 
     let result = extract_from_bytes(&buf, Some("image/jpeg")).expect("JPEG parse");
     assert!(matches!(
@@ -92,7 +95,9 @@ fn html_parser_extracts_opengraph_and_canonical() {
     );
     assert_eq!(
         result.metadata.get("viewport"),
-        Some(&MetadataValue::Text("width=device-width, initial-scale=1".into()))
+        Some(&MetadataValue::Text(
+            "width=device-width, initial-scale=1".into()
+        ))
     );
     assert_eq!(
         result.metadata.get("canonical_url"),
@@ -112,8 +117,8 @@ fn html_parser_extracts_opengraph_and_canonical() {
 fn zip_parser_flags_unsafe_paths() {
     // Minimal in-memory zip with one safe and one path-traversal entry.
     use std::io::Write;
-    use zip::write::FileOptions;
     use zip::ZipWriter;
+    use zip::write::FileOptions;
 
     let mut buf = Vec::new();
     {
@@ -136,8 +141,8 @@ fn zip_parser_flags_unsafe_paths() {
 #[test]
 fn zip_parser_clean_archive_reports_no_unsafe_paths() {
     use std::io::Write;
-    use zip::write::FileOptions;
     use zip::ZipWriter;
+    use zip::write::FileOptions;
 
     let mut buf = Vec::new();
     {

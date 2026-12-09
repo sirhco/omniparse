@@ -8,29 +8,29 @@
 //! cargo run --example presentation_extraction
 //! ```
 
-use omniparse::{extract_from_path, Content};
+use omniparse::{Content, extract_from_path};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("📽️  Presentation Extraction Example");
     println!("{}", "=".repeat(60));
-    
+
     // Test different presentation formats
     let files = vec![
         "test_data/document/sample.pptx",
         "test_data/document/sample.ppt",
         "test_data/document/sample.odp",
     ];
-    
+
     for file_path in files {
         println!("\n📁 Extracting from: {}", file_path);
         println!("{}", "-".repeat(60));
-        
+
         match extract_from_path(file_path) {
             Ok(result) => {
                 // Display detection info
                 println!("📄 MIME Type: {}", result.mime_type);
                 println!("🎯 Confidence: {:.2}%", result.detection_confidence * 100.0);
-                
+
                 // Display presentation-specific metadata
                 println!("\n📋 Presentation Metadata:");
                 if let Some(slide_count) = result.metadata.get("slide_count") {
@@ -51,13 +51,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(creation_date) = result.metadata.get("creation_date") {
                     println!("  • Creation Date: {:?}", creation_date);
                 }
-                
+
                 // Display extracted slide content
                 println!("\n📝 Extracted Slide Content:");
                 match result.content {
                     Content::Text(text) => {
                         let preview = if text.len() > 800 {
-                            format!("{}...\n(truncated, {} total characters)", &text[..800], text.len())
+                            format!(
+                                "{}...\n(truncated, {} total characters)",
+                                &text[..800],
+                                text.len()
+                            )
                         } else {
                             text
                         };
@@ -71,10 +75,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    
+
     println!("\n{}", "=".repeat(60));
     println!("✅ Presentation extraction complete!");
     println!("\nNote: Slides are separated with clear boundaries, and speaker notes are included.");
-    
+
     Ok(())
 }

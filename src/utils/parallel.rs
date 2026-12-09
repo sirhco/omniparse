@@ -31,8 +31,8 @@
 //! }
 //! ```
 
-use crate::core::{Extractor, Result};
 use crate::core::result::ExtractionResult;
+use crate::core::{Extractor, Result};
 use std::path::Path;
 
 #[cfg(feature = "parallel")]

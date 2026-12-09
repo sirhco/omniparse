@@ -37,7 +37,10 @@ fn bad_prototype_path_is_reported_not_fatal() {
         r.metadata.get("ocr_status"),
         Some(&MetadataValue::Text("error".into()))
     );
-    assert_eq!(r.metadata.get("ocr_applied"), Some(&MetadataValue::Boolean(false)));
+    assert_eq!(
+        r.metadata.get("ocr_applied"),
+        Some(&MetadataValue::Boolean(false))
+    );
     match r.metadata.get("ocr_error") {
         Some(MetadataValue::Text(e)) => assert!(e.contains(&missing), "{e}"),
         other => panic!("expected ocr_error text, got {other:?}"),
@@ -49,5 +52,8 @@ fn bad_prototype_path_is_reported_not_fatal() {
         let _ = omniparse::ocr::shared_engine();
     })
     .is_err();
-    assert!(panicked, "shared_engine() must panic on a configuration error");
+    assert!(
+        panicked,
+        "shared_engine() must panic on a configuration error"
+    );
 }
