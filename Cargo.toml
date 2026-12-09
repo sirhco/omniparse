@@ -1,6 +1,6 @@
 [package]
 name = "omniparse"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.88"
 authors = ["Chris Olson"]
@@ -9,6 +9,13 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/sirhco/omniparse"
 keywords = ["parser", "extraction", "pdf", "ocr", "metadata"]
 categories = ["parsing", "text-processing"]
+# Local tooling state and planning docs are not part of the crate.
+exclude = [
+    "**/.DS_Store",
+    ".agent-memory/",
+    ".orchestration/",
+    "docs/orchestration/",
+]
 
 [lib]
 name = "omniparse"
