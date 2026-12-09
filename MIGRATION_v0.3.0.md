@@ -197,9 +197,11 @@ cargo run --features ocr-train --example train_prototypes -- \
 ### OCR: `OMNIPARSE_OCR_PROTOTYPES` now fails loudly
 
 Before (v0.3 pre-release): missing / unreadable path printed a warning and
-silently fell back to the bundled bitmap prototypes. v0.3 GA terminates
-the process with a descriptive error. Unset the env var to opt into the
-bundled set intentionally.
+silently fell back to the bundled bitmap prototypes. v0.3 GA refuses to
+run OCR with the bundled set instead: since 0.4.2 the image or PDF still
+extracts, with `ocr_status = "error"` and the reason in `ocr_error`
+(earlier 0.3/0.4 releases terminated the process). Unset the env var to opt
+into the bundled set intentionally.
 
 ## 4. What's *not* broken
 

@@ -614,12 +614,25 @@ pub fn extract_text_from_image(path: impl AsRef<std::path::Path>) -> Result<Stri
 /// - `OMNIPARSE_OCR_DEBUG_DIR=<path>` — dump input/preprocessed/layout PNGs.
 ///
 /// Missing `OMNIPARSE_OCR_PROTOTYPES` falls back to bundled bitmap
-/// prototypes. Pointing it at an unreadable or outdated JSON terminates the
-/// process with a descriptive message (see commit log for rationale).
-pub fn shared_engine() -> &'static OcrEngine {
+/// prototypes. Pointing it at an unreadable or outdated JSON returns
+/// `Err(OcrError::Config)` with a descriptive message. The environment is
+/// read once per process, so a configuration error is also remembered for
+/// the life of the process.
+pub fn try_shared_engine() -> std::result::Result<&'static OcrEngine, &'static OcrError> {
     use std::sync::OnceLock;
-    static ENGINE: OnceLock<OcrEngine> = OnceLock::new();
-    ENGINE.get_or_init(|| {
+    static ENGINE: OnceLock<std::result::Result<OcrEngine, OcrError>> = OnceLock::new();
+    ENGINE.get_or_init(build_engine_from_env).as_ref()
+}
+
+/// Shared engine, panicking on a configuration error.
+#[deprecated(since = "0.4.2", note = "use try_shared_engine")]
+pub fn shared_engine() -> &'static OcrEngine {
+    try_shared_engine().unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// Build the classical OCR engine from the `OMNIPARSE_OCR_*` environment
+/// variables documented on [`try_shared_engine`].
+fn build_engine_from_env() -> std::result::Result<OcrEngine, OcrError> {
         let mut builder = OcrEngineBuilder::default();
 
         // Assemble a custom preprocessor from env overrides. We always go
@@ -723,17 +736,16 @@ pub fn shared_engine() -> &'static OcrEngine {
                     // prototypes against a user who explicitly asked for a
                     // trained set produces uniformly-garbage output that the
                     // caller has no way to distinguish from "OCR ran fine".
-                    // Refuse to initialize so the caller sees the problem
-                    // immediately. Unset the env var to opt back into the
-                    // bundled bitmap set.
-                    eprintln!(
-                        "omniparse: OMNIPARSE_OCR_PROTOTYPES='{}' could not be loaded: {}.\n\
+                    // Refuse to build the engine and report why; callers see
+                    // `ocr_status = "error"` with this message in `ocr_error`.
+                    // Unset the env var to opt back into the bundled set.
+                    return Err(OcrError::Config(format!(
+                        "OMNIPARSE_OCR_PROTOTYPES='{}' could not be loaded: {}. \
                          Either fix the path (retrain with `cargo run --features ocr-train \
                          --example train_prototypes -- <font.ttf> <out.json> <px-sizes>`) \
                          or unset the env var to use the bundled bitmap set.",
                         path, e
-                    );
-                    std::process::exit(1);
+                    )));
                 }
             }
         } else if k > 1 || polarity || use_kdtree || normalize_height.is_some() {
@@ -763,8 +775,7 @@ pub fn shared_engine() -> &'static OcrEngine {
             }
         }
 
-        builder.build()
-    })
+        Ok(builder.build())
 }
 
 /// Outcome of an OCR attempt from an image parser.
@@ -817,7 +828,11 @@ pub fn run_ocr(bytes: &[u8]) -> OcrAttempt {
             Ok(i) => i,
             Err(e) => return OcrAttempt::Error(format!("image decode: {e}")),
         };
-        let out = match shared_engine().recognize(img) {
+        let engine = match try_shared_engine() {
+            Ok(engine) => engine,
+            Err(e) => return OcrAttempt::Error(format!("engine config: {e}")),
+        };
+        let out = match engine.recognize(img) {
             Ok(o) => o,
             Err(e) => return OcrAttempt::Error(format!("engine: {e}")),
         };

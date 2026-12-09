@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A bad `OMNIPARSE_OCR_PROTOTYPES` path terminated the host process.** The
+  OCR engine called `std::process::exit(1)` from library code. The error is
+  now returned: extraction succeeds with `ocr_status = "error"` and the
+  message in `ocr_error`. New `omniparse::ocr::try_shared_engine()` returns
+  `Result<&'static OcrEngine, &'static OcrError>`; `shared_engine()` is
+  deprecated and panics instead of exiting.
 - **ZIP archives and large ZIP-based documents were sent to the DOCX
   parser.** A catch-all "DOCX" magic pattern matched every ZIP that the
   container check didn't recognise, and path detection ran that check on
