@@ -1,0 +1,75 @@
+name: CI
+
+# Build, lint and test gate. Mirrors the local commands in CLAUDE.md.
+#   - fmt / clippy: formatting and lints, warnings are errors.
+#   - test: default features, all features, and no default features
+#     (the last also proves every target compiles with optional deps off).
+#   - msrv: rust-version 1.88 for every feature except ocr-ml, whose rten
+#     dependency needs Rust 1.89.
+# No job downloads ML OCR models: no test exercises the ocr-ml path.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: default
+            features: ""
+          - name: all-features
+            features: "--all-features"
+          - name: no-default-features
+            features: "--no-default-features"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+      - run: cargo build --all-targets ${{ matrix.features }}
+      - run: cargo test ${{ matrix.features }}
+
+  msrv:
+    name: msrv (1.88, all features except ocr-ml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --all-targets --features "async parallel markdown svg webp epub mp3 pdf pdf-extract ocr ocr-parallel ocr-train"

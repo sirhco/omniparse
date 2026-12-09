@@ -107,7 +107,8 @@ ocr = [
 # Enable parallel per-region recognition inside OCR. Implies `ocr` + `parallel`.
 ocr-parallel = ["ocr", "parallel"]
 # ML-based OCR via ocrs + rten. Pure Rust but requires downloading ~30 MB of
-# pre-trained models on first use. Implies `ocr`.
+# pre-trained models on first use. Implies `ocr`. Needs Rust 1.89+ (rten 0.24);
+# every other feature builds on the crate's rust-version (1.88).
 ocr-ml = [
     "ocr",
     "dep:ocrs",

@@ -59,6 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing `python` feature, `default-features = false` now dropping PDF,
   previously failing inputs that now succeed, and the `models` subcommand.
   `MIGRATION_v0.3.0.md` now points to it where 0.4 changed its advice.
+- `.github/workflows/ci.yml`: `cargo fmt --check`, `cargo clippy
+  --all-targets --all-features -D warnings`, tests with default, all and no
+  default features, and an MSRV (1.88) check of every feature except
+  `ocr-ml`, which needs Rust 1.89 because of `rten` 0.24. The codebase was
+  reformatted and clippy-cleaned to pass it (no functional changes;
+  formatting commit listed in `.git-blame-ignore-revs`).
 
 ## [0.4.1] - 2026-06-08
 
