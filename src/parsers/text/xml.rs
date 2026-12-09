@@ -2,7 +2,7 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use quick_xml::Reader;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
 use quick_xml::events::Event;
 use std::collections::HashSet;
 
@@ -12,52 +12,47 @@ pub struct XmlParser;
 impl XmlParser {
     /// Extract text content and metadata from XML
     fn parse_xml(data: &[u8]) -> Result<(String, Option<String>, Vec<String>)> {
-        let mut reader = Reader::from_reader(data);
-        reader.trim_text(true);
+        let xml = String::from_utf8_lossy(data);
+        let mut events = TextEvents::new(&xml, true);
 
         let mut text_content = Vec::new();
         let mut root_element: Option<String> = None;
         let mut namespaces = HashSet::new();
-        let mut buf = Vec::new();
 
         loop {
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            match events.next() {
+                Ok(XmlEvent::Other(Event::Start(e))) | Ok(XmlEvent::Other(Event::Empty(e))) => {
                     // Capture root element
                     if root_element.is_none() {
-                        let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                        let name = e.name().as_ref().to_string();
                         root_element = Some(name);
                     }
 
                     // Extract namespaces from attributes
                     for attr in e.attributes().flatten() {
-                        let key = String::from_utf8_lossy(attr.key.as_ref());
+                        let key = attr.key.as_ref();
                         if key.starts_with("xmlns") {
-                            let value = String::from_utf8_lossy(&attr.value).to_string();
+                            let value = attr.value.to_string();
                             namespaces.insert(value);
                         }
                     }
                 }
-                Ok(Event::Text(e)) => {
-                    let text = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("XML text unescape error: {}", e))
-                    })?;
+                Ok(XmlEvent::Text(text)) => {
                     let trimmed = text.trim();
                     if !trimmed.is_empty() {
                         text_content.push(trimmed.to_string());
                     }
                 }
-                Ok(Event::Eof) => break,
+                Ok(XmlEvent::Other(Event::Eof)) => break,
                 Err(e) => {
                     return Err(Error::ParseError(format!(
                         "XML parsing error at position {}: {}",
-                        reader.buffer_position(),
+                        events.buffer_position(),
                         e
                     )));
                 }
                 _ => {}
             }
-            buf.clear();
         }
 
         let text = text_content.join(" ");

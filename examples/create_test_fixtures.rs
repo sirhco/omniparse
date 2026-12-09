@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::Write;
 use zip::CompressionMethod;
-use zip::write::{FileOptions, ZipWriter};
+use zip::write::{SimpleFileOptions, ZipWriter};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Creating Phase 2 test fixtures...");
@@ -20,7 +20,7 @@ fn create_sample_xlsx() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/sample.xlsx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // [Content_Types].xml
     zip.start_file("[Content_Types].xml", options)?;
@@ -135,7 +135,7 @@ fn create_sample_pptx() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/sample.pptx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // [Content_Types].xml
     zip.start_file("[Content_Types].xml", options)?;
@@ -256,7 +256,7 @@ fn create_encrypted_xlsx() -> Result<(), Box<dyn std::error::Error>> {
     // which indicates encryption
     let file = File::create("test_data/document/encrypted.xlsx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // Create a minimal structure that will fail to parse properly
     // simulating an encrypted file
@@ -276,7 +276,7 @@ fn create_corrupted_xlsx() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/corrupted.xlsx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // Create a file with invalid XML that will fail parsing
     zip.start_file("[Content_Types].xml", options)?;

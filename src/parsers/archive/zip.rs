@@ -27,7 +27,10 @@ impl ZipParser {
         };
         for i in 0..archive.len() {
             if let Ok(file) = archive.by_index(i) {
-                let name = file.name().to_string();
+                let name = file
+                    .name()
+                    .map(|n| n.into_owned())
+                    .unwrap_or_else(|_| String::from_utf8_lossy(file.name_raw()).into_owned());
                 if !is_safe_archive_path(&name) {
                     summary.contains_unsafe_paths = true;
                 }

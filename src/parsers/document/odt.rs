@@ -2,7 +2,7 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use quick_xml::Reader;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
 use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -52,35 +52,30 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
         .map_err(|e| Error::ParseError(format!("Failed to read content.xml: {}", e)))?;
 
     // Parse XML and extract text
-    let mut reader = Reader::from_str(&xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(&xml_content, true);
 
     let mut text = String::new();
-    let mut buf = Vec::new();
     let mut in_body = false;
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
                 // Check if we're entering the body
-                if local_name == b"body" {
+                if local_name == "body" {
                     in_body = true;
                 }
 
                 // Add newline for paragraph starts
-                if in_body && local_name == b"p" && !text.is_empty() && !text.ends_with('\n') {
+                if in_body && local_name == "p" && !text.is_empty() && !text.ends_with('\n') {
                     text.push('\n');
                 }
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if in_body {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     let trimmed = content.trim();
                     if !trimmed.is_empty() {
                         if !text.is_empty() && !text.ends_with(' ') && !text.ends_with('\n') {
@@ -90,16 +85,16 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
                     }
                 }
             }
-            Ok(Event::End(ref e)) => {
+            Ok(XmlEvent::Other(Event::End(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
-                if local_name == b"body" {
+                if local_name == "body" {
                     in_body = false;
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
@@ -108,7 +103,6 @@ fn extract_text(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<String> {
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(text.trim().to_string())
@@ -133,25 +127,20 @@ fn extract_metadata(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Metadata>
 
 /// Parse meta properties XML
 fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<()> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
-    let mut buf = Vec::new();
     let mut current_element = String::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
-                let local_name = String::from_utf8_lossy(local_name_bytes.as_ref());
+                let local_name = local_name_bytes.as_ref();
                 current_element = local_name.to_string();
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if !current_element.is_empty() {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -217,14 +206,13 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                     }
                 }
             }
-            Ok(Event::End(_)) => {
+            Ok(XmlEvent::Other(Event::End(_))) => {
                 current_element.clear();
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(())

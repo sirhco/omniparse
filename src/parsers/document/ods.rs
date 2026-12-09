@@ -2,10 +2,10 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
 use crate::utils::security::{
     FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
 };
-use quick_xml::Reader;
 use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -87,12 +87,10 @@ fn extract_tables(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(String, Ve
 
 /// Parse tables from content.xml
 fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
     let mut all_text = String::new();
     let mut table_info = Vec::new();
-    let mut buf = Vec::new();
 
     let mut in_table = false;
     let mut in_row = false;
@@ -102,40 +100,38 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
     let mut all_rows = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) | Ok(XmlEvent::Other(Event::Empty(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
                 match local_name {
-                    b"table" => {
+                    "table" => {
                         in_table = true;
                         // Extract table name from table:name attribute
                         for attr in e.attributes() {
                             if let Ok(attr) = attr
-                                && attr.key.local_name().as_ref() == b"name"
+                                && attr.key.local_name().as_ref() == "name"
                             {
-                                current_table_name =
-                                    String::from_utf8_lossy(&attr.value).to_string();
+                                current_table_name = attr.value.to_string();
                                 break;
                             }
                         }
                     }
-                    b"table-row" if in_table => {
+                    "table-row" if in_table => {
                         in_row = true;
                         current_row.clear();
                     }
-                    b"table-cell" if in_row => {
+                    "table-cell" if in_row => {
                         in_cell = true;
                         // Check for repeated cells attribute
                         let mut repeat_count = 1;
                         for attr in e.attributes() {
                             if let Ok(attr) = attr
-                                && attr.key.local_name().as_ref() == b"number-columns-repeated"
-                                && let Ok(count_str) = String::from_utf8(attr.value.to_vec())
+                                && attr.key.local_name().as_ref() == "number-columns-repeated"
                             {
-                                repeat_count = count_str.parse().unwrap_or(1);
+                                repeat_count = attr.value.parse().unwrap_or(1);
                             }
                         }
                         // Will be filled with actual text or empty strings
@@ -143,16 +139,13 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                             current_row.push(String::new());
                         }
                     }
-                    b"p" if in_cell => {
+                    "p" if in_cell => {
                         // Paragraph inside cell - we'll collect text
                     }
                     _ => {}
                 }
             }
-            Ok(Event::Text(e)) if in_cell => {
-                let content = e
-                    .unescape()
-                    .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+            Ok(XmlEvent::Text(content)) if in_cell => {
                 let text = content.trim();
                 if !text.is_empty() && !current_row.is_empty() {
                     // Add to the last cell in current_row
@@ -164,22 +157,22 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                     }
                 }
             }
-            Ok(Event::End(ref e)) => {
+            Ok(XmlEvent::Other(Event::End(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
                 match local_name {
-                    b"table-cell" => {
+                    "table-cell" => {
                         in_cell = false;
                     }
-                    b"table-row" => {
+                    "table-row" => {
                         in_row = false;
                         if !current_row.is_empty() {
                             all_rows.push(current_row.clone());
                         }
                     }
-                    b"table" => {
+                    "table" => {
                         in_table = false;
 
                         // Format table content
@@ -205,7 +198,7 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                     _ => {}
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
@@ -214,7 +207,6 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok((all_text, table_info))
@@ -239,25 +231,20 @@ fn extract_metadata(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Metadata>
 
 /// Parse meta properties XML
 fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<()> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
-    let mut buf = Vec::new();
     let mut current_element = String::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
-                let local_name = String::from_utf8_lossy(local_name_bytes.as_ref());
+                let local_name = local_name_bytes.as_ref();
                 current_element = local_name.to_string();
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if !current_element.is_empty() {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -288,14 +275,13 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                     }
                 }
             }
-            Ok(Event::End(_)) => {
+            Ok(XmlEvent::Other(Event::End(_))) => {
                 current_element.clear();
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(())

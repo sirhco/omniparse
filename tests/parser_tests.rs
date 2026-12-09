@@ -286,6 +286,24 @@ fn test_xml_parser_with_namespaces() {
     assert!(result.metadata.get("namespaces").is_some());
 }
 
+#[test]
+fn test_xml_parser_keeps_entity_text_and_spaces() {
+    let registry = ParserRegistry::default();
+    let parser = registry
+        .get_parser("application/xml")
+        .expect("XmlParser not found");
+
+    let result = parser
+        .parse(
+            b"<r>Tom &amp; Jerry &#38; &lt;friends&gt;</r>",
+            "application/xml",
+        )
+        .expect("Failed to parse XML with entities");
+
+    let text = extract_text(&result.content).expect("Expected text content");
+    assert_eq!(text, "Tom & Jerry & <friends>");
+}
+
 // ============================================================================
 // DOCUMENT PARSER TESTS
 // ============================================================================
@@ -365,6 +383,32 @@ fn test_docx_parser_alternate_mime() {
         .expect("Failed to parse DOCX with alternate MIME");
 
     assert_eq!(result.mime_type, "application/docx");
+}
+
+#[test]
+fn test_docx_parser_keeps_entity_text_and_spaces() {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+
+    let document = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body><w:p><w:r><w:t>A &amp; B</w:t></w:r></w:p></w:body>
+</w:document>"#;
+
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("word/document.xml", SimpleFileOptions::default())
+        .expect("start document.xml");
+    zip.write_all(document.as_bytes())
+        .expect("write document.xml");
+    let data = zip.finish().expect("finish zip").into_inner();
+
+    let mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser(mime).expect("DocxParser not found");
+    let result = parser.parse(&data, mime).expect("Failed to parse DOCX");
+
+    let text = extract_text(&result.content).expect("Expected text content");
+    assert_eq!(text, "A & B");
 }
 
 #[test]

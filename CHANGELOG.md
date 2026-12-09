@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Dependencies with published advisories upgraded.** `zip` 0.6 → 9
+  (RUSTSEC-2026-0367, -0368, -0369, -0429, -0545, -0548, and `zstd-safe`
+  RUSTSEC-2026-0403 through it), `calamine` 0.24 → 0.40 (RUSTSEC-2026-0436,
+  -0628: panics and unbounded allocation on crafted XLS/XLSB/ODS, including
+  its CFB reader), `lopdf` 0.32 → 0.48 and `pdf-extract` 0.7 → 0.12
+  (RUSTSEC-2026-0187: stack overflow on deeply nested PDF objects), and
+  `quick-xml` 0.31 → 0.42 (RUSTSEC-2026-0194, -0195). Extracted text is
+  unchanged; XML entity references are still resolved.
+- `cargo-deny` now records why three unmaintained crates are accepted
+  (`chrono`, `unsafe-libyaml` via `serde_yaml`, `ttf-parser` in opt-in
+  OCR/`pdf-extract` features). None has a published vulnerability.
+
+### Changed
+- **MSRV is now Rust 1.89** (was 1.88): the fixed `calamine` and `zip`
+  releases require it. Every feature, `ocr-ml` included, now builds on the
+  crate's rust-version, and CI checks all features on 1.89.
+
 ## [0.4.3] - 2026-12-09
 
 ### Fixed

@@ -1,8 +1,9 @@
 # Migrating to omniparse 0.4.x
 
 This covers upgrades **from 0.2.x or 0.3.x to 0.4.1 and later**. Items
-marked **0.4.2+** are in the next release (currently unreleased) and do not
-apply to 0.4.1. Read it together with
+marked **0.4.2+** do not apply to 0.4.1. From the next release on, the
+minimum supported Rust version is **1.89** (0.4.x up to 0.4.3 needed 1.88),
+because the security-fixed `calamine` and `zip` releases require it. Read it together with
 [`MIGRATION_v0.3.0.md`](MIGRATION_v0.3.0.md), which covers the 0.2 → 0.3
 changes (TIFF keys, PNG compressed text, MSRV 1.88, `<?xml` detection) and
 still applies if you are coming from 0.2.x.

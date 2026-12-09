@@ -456,7 +456,7 @@ fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
     {
         let mut w = zip::ZipWriter::new(&mut buf);
         for (name, data) in entries {
-            w.start_file(*name, zip::write::FileOptions::default())
+            w.start_file(*name, zip::write::SimpleFileOptions::default())
                 .unwrap();
             w.write_all(data).unwrap();
         }
@@ -537,7 +537,7 @@ fn padded_copy(src: &str, dest: &Path) {
     let mut w = zip::ZipWriter::new_append(file).unwrap();
     w.start_file(
         "pad.bin",
-        zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Stored),
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
     )
     .unwrap();
     w.write_all(&vec![0xA5u8; 20 * 1024]).unwrap();

@@ -5,7 +5,7 @@
 use std::fs::File;
 use std::io::Write;
 use zip::CompressionMethod;
-use zip::write::{FileOptions, ZipWriter};
+use zip::write::{SimpleFileOptions, ZipWriter};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Creating large test fixtures for performance testing...");
@@ -24,7 +24,7 @@ fn create_simple_large_xlsx() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/simple_large_sample.xlsx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // Minimal [Content_Types].xml
     zip.start_file("[Content_Types].xml", options)?;
@@ -92,7 +92,7 @@ fn create_large_pptx() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/large_sample.pptx")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // [Content_Types].xml
     zip.start_file("[Content_Types].xml", options)?;

@@ -34,6 +34,12 @@ allow = [
     "CDLA-Permissive-2.0",
 ]
 
+# bzip2-1.0.6 (permissive, BSD-style) on the pure-Rust bzip2 port that zip
+# uses to read bzip2-compressed archive entries.
+[[licenses.exceptions]]
+name = "libbz2-rs-sys"
+allow = ["bzip2-1.0.6"]
+
 # Weak copyleft (MPL-2.0), pinned to the known transitive crates from the
 # scraper/cssparser HTML+CSS parsing stack. Does not infect omniparse.
 [[licenses.exceptions]]
@@ -78,6 +84,19 @@ ignore = [
     # 0.25 migration) + dirs 5 -> 6. Tracked in #9.
     "RUSTSEC-2026-0116", # nalgebra
     "RUSTSEC-2026-0117", # nalgebra
+    # ttf-parser (unmaintained, not a vulnerability), only in opt-in
+    # features: imageproc -> rusttype (ocr), ab_glyph (ocr-train), and
+    # pdf-extract -> lopdf, where it reads fonts embedded in input PDFs.
+    # No maintained release of those dependents drops it yet.
+    "RUSTSEC-2026-0192",
+
+    # --- Unmaintained, no maintained drop-in yet. Not vulnerabilities. ---
+    # chrono: its `DateTime` is in omniparse's public API, so replacing it is
+    # a breaking change for a later major release.
+    "RUSTSEC-2026-0543",
+    # unsafe-libyaml, via serde_yaml: used only to serialise our own CLI
+    # output (`--format yaml`), never to parse input.
+    "RUSTSEC-2024-0449",
 ]
 
 [sources]
