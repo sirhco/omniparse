@@ -220,11 +220,7 @@ fn contains_stream_name(data: &[u8], stream_name: &[u8]) -> bool {
 
     // Check for UTF-16LE version (with null bytes between characters)
     let utf16le_name = to_utf16le(stream_name);
-    if search_bytes(data, &utf16le_name) {
-        return true;
-    }
-
-    false
+    search_bytes(data, &utf16le_name)
 }
 
 /// Search for a byte pattern in data
