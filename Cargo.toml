@@ -82,9 +82,9 @@ log = { version = "0.4", optional = true }
 ab_glyph = { version = "0.2", optional = true }
 # ML OCR stack (optional). Pure Rust but pulls an ML runtime and downloads
 # pre-trained models on first use.
-ocrs = { version = "0.12", optional = true }
-rten = { version = "0.24", optional = true }
-rten-imageproc = { version = "0.24", optional = true }
+ocrs = { version = "0.14", optional = true }
+rten = { version = "0.28", optional = true }
+rten-imageproc = { version = "0.28", optional = true }
 dirs = { version = "5", optional = true }
 ureq = { version = "2", features = ["tls"], optional = true }
 sha2 = { version = "0.10", optional = true }
@@ -114,8 +114,9 @@ ocr = [
 ]
 # Enable parallel per-region recognition inside OCR. Implies `ocr` + `parallel`.
 ocr-parallel = ["ocr", "parallel"]
-# ML-based OCR via ocrs + rten. Pure Rust but requires downloading ~30 MB of
-# pre-trained models on first use. Implies `ocr`.
+# ML-based OCR via ocrs + rten. Pure Rust but requires downloading ~12 MB of
+# pre-trained ONNX models on first use. Implies `ocr`. Needs Rust 1.94+
+# (rten 0.28); every other feature builds on the crate's rust-version (1.89).
 ocr-ml = [
     "ocr",
     "dep:ocrs",
