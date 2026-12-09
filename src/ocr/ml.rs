@@ -25,10 +25,10 @@ use std::path::{Path, PathBuf};
 
 /// URL of the pre-trained text-detection model.
 pub const DETECTION_URL: &str =
-    "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.rten";
+    "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.onnx";
 /// URL of the pre-trained text-recognition model.
 pub const RECOGNITION_URL: &str =
-    "https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.rten";
+    "https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.onnx";
 
 /// Static description of a pre-trained model: filename, source URL, and
 /// pinned SHA-256 of the upstream artifact. Used by the download / verify /
@@ -44,14 +44,14 @@ pub struct ModelSpec {
 /// appending to this slice and pinning its SHA-256.
 pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
-        name: "text-detection.rten",
+        name: "text-detection.onnx",
         url: DETECTION_URL,
-        sha256: "f15cfb56bd02c4bf478a20343986504a1f01e1665c2b3a0ad66340f054b1b5ca",
+        sha256: "a917b23dbd9524b465df7e922641b3ff2981623df4ded5a0234004ef2fee7cfe",
     },
     ModelSpec {
-        name: "text-recognition.rten",
+        name: "text-recognition.onnx",
         url: RECOGNITION_URL,
-        sha256: "e484866d4cce403175bd8d00b128feb08ab42e208de30e42cd9889d8f1735a6e",
+        sha256: "86c145c2edb96c8caed5b1ebb8f44d706408922211451c309c625157dd6061c5",
     },
 ];
 

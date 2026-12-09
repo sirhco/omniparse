@@ -75,7 +75,7 @@ Skip it when:
 | Accuracy (photo text)| Poor                            | Very good                           |
 | Handwriting          | Useless                         | Limited                             |
 | Non-Latin scripts    | Needs custom prototypes         | English model only out-of-box       |
-| First-run cost       | Zero (algorithms only)          | ~30 MB model download               |
+| First-run cost       | Zero (algorithms only)          | ~12 MB model download               |
 | Per-image cost       | Milliseconds                    | Seconds                             |
 | Build size           | +imageproc / symspell           | +rten + rten-imageproc              |
 | Offline-friendly     | Yes (pure algorithms)           | Only after first download           |
@@ -533,7 +533,7 @@ only; multi-lingual models are on the ocrs-models roadmap.
 
 **Q: Can I bundle models with my binary?**
 A: Not on crates.io (10 MB package cap). For a private build, point
-`OMNIPARSE_OCR_MODELS` at a known location and ship the `.rten` files
+`OMNIPARSE_OCR_MODELS` at a known location and ship the `.onnx` model files
 alongside your binary.
 
 **Q: How do I disable the result cache?**

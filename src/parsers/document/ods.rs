@@ -63,6 +63,56 @@ impl Parser for OdsParser {
     }
 }
 
+/// Columns in an ODS row (the ODF and Excel limit); repeats never go past it.
+const MAX_COLUMNS: usize = 16_384;
+
+/// Most memory, in bytes, that `number-columns-repeated` may add to one
+/// document: a tiny cell can claim billions of repeats.
+const MAX_REPEAT_OUTPUT: usize = 64 * 1024 * 1024;
+
+/// One row's cells, with `number-columns-repeated` expanded within limits.
+#[derive(Default)]
+struct RowBuilder {
+    cells: Vec<String>,
+    /// Empty cells since the last cell with text. They are written only when
+    /// a later cell in the row has text, so the empty cells LibreOffice pads
+    /// every row with add no columns.
+    pending_empty: usize,
+}
+
+impl RowBuilder {
+    /// Add a cell repeated `repeat` times, charging what repetition adds
+    /// against `budget` (bytes, shared by the whole document).
+    fn push(&mut self, text: String, repeat: usize, budget: &mut usize) {
+        if text.is_empty() {
+            self.pending_empty = self.pending_empty.saturating_add(repeat);
+            return;
+        }
+        let room = MAX_COLUMNS.saturating_sub(self.cells.len());
+        if room == 0 {
+            return;
+        }
+        let slot = std::mem::size_of::<String>();
+        let empties = self.pending_empty.min(room - 1).min(*budget / slot);
+        *budget -= empties * slot;
+        self.cells
+            .extend(std::iter::repeat_n(String::new(), empties));
+        self.pending_empty = 0;
+
+        let cost = text.len() + slot;
+        let room = MAX_COLUMNS - self.cells.len();
+        let extra = (repeat.min(room) - 1).min(*budget / cost);
+        *budget -= extra * cost;
+        self.cells.extend(std::iter::repeat_n(text, extra + 1));
+    }
+
+    /// The finished row's cells, without trailing empty cells.
+    fn finish(&mut self) -> Vec<String> {
+        self.pending_empty = 0;
+        std::mem::take(&mut self.cells)
+    }
+}
+
 /// Information about a table in the spreadsheet
 struct TableInfo {
     name: String,
@@ -96,12 +146,19 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
     let mut in_row = false;
     let mut in_cell = false;
     let mut current_table_name = String::new();
-    let mut current_row = Vec::new();
+    let mut row = RowBuilder::default();
+    let mut cell_text = String::new();
+    let mut cell_repeat = 1;
+    let mut repeat_budget = MAX_REPEAT_OUTPUT;
     let mut all_rows = Vec::new();
 
     loop {
         match events.next() {
-            Ok(XmlEvent::Other(Event::Start(ref e))) | Ok(XmlEvent::Other(Event::Empty(ref e))) => {
+            Ok(XmlEvent::Other(event @ (Event::Start(_) | Event::Empty(_)))) => {
+                let self_closing = matches!(event, Event::Empty(_));
+                let (Event::Start(e) | Event::Empty(e)) = &event else {
+                    unreachable!("matched Start or Empty above")
+                };
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
@@ -121,22 +178,24 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                     }
                     "table-row" if in_table => {
                         in_row = true;
-                        current_row.clear();
+                        row.finish();
                     }
                     "table-cell" if in_row => {
-                        in_cell = true;
-                        // Check for repeated cells attribute
-                        let mut repeat_count = 1;
+                        cell_repeat = 1;
                         for attr in e.attributes() {
                             if let Ok(attr) = attr
                                 && attr.key.local_name().as_ref() == "number-columns-repeated"
                             {
-                                repeat_count = attr.value.parse().unwrap_or(1);
+                                cell_repeat = attr.value.parse::<usize>().unwrap_or(1).max(1);
                             }
                         }
-                        // Will be filled with actual text or empty strings
-                        for _ in 0..repeat_count {
-                            current_row.push(String::new());
+                        cell_text.clear();
+                        if self_closing {
+                            // `<table:table-cell/>` has no end tag: it is
+                            // complete (and empty) now.
+                            row.push(String::new(), cell_repeat, &mut repeat_budget);
+                        } else {
+                            in_cell = true;
                         }
                     }
                     "p" if in_cell => {
@@ -147,14 +206,11 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
             }
             Ok(XmlEvent::Text(content)) if in_cell => {
                 let text = content.trim();
-                if !text.is_empty() && !current_row.is_empty() {
-                    // Add to the last cell in current_row
-                    if let Some(last_cell) = current_row.last_mut() {
-                        if !last_cell.is_empty() {
-                            last_cell.push(' ');
-                        }
-                        last_cell.push_str(text);
+                if !text.is_empty() {
+                    if !cell_text.is_empty() {
+                        cell_text.push(' ');
                     }
+                    cell_text.push_str(text);
                 }
             }
             Ok(XmlEvent::Other(Event::End(ref e))) => {
@@ -163,17 +219,25 @@ fn parse_tables(xml_content: &str) -> Result<(String, Vec<TableInfo>)> {
                 let local_name = local_name_bytes.as_ref();
 
                 match local_name {
-                    "table-cell" => {
+                    "table-cell" if in_cell => {
                         in_cell = false;
+                        row.push(
+                            std::mem::take(&mut cell_text),
+                            cell_repeat,
+                            &mut repeat_budget,
+                        );
                     }
                     "table-row" => {
                         in_row = false;
-                        if !current_row.is_empty() {
-                            all_rows.push(current_row.clone());
-                        }
+                        // A blank row keeps its place as an empty line;
+                        // blank rows at the end of the table are dropped.
+                        all_rows.push(row.finish());
                     }
                     "table" => {
                         in_table = false;
+                        while all_rows.last().is_some_and(Vec::is_empty) {
+                            all_rows.pop();
+                        }
 
                         // Format table content
                         if !all_text.is_empty() {
@@ -303,5 +367,103 @@ mod tests {
     fn test_parser_name() {
         let parser = OdsParser;
         assert_eq!(parser.name(), "OdsParser");
+    }
+
+    /// content.xml with one table named "S" holding `rows`.
+    fn sheet(rows: &str) -> String {
+        format!(
+            "<office:document-content><office:body><office:spreadsheet>\
+             <table:table table:name=\"S\">{rows}</table:table>\
+             </office:spreadsheet></office:body></office:document-content>"
+        )
+    }
+
+    fn cell(text: &str) -> String {
+        format!("<table:table-cell><text:p>{text}</text:p></table:table-cell>")
+    }
+
+    fn rows_of(xml: &str) -> Vec<String> {
+        let (text, _) = parse_tables(xml).unwrap();
+        text.lines().skip(1).map(str::to_string).collect()
+    }
+
+    #[test]
+    fn trailing_repeated_empty_cells_add_no_columns() {
+        // LibreOffice pads every row out to its last column this way.
+        let xml = sheet(&format!(
+            "<table:table-row>{}{}\
+             <table:table-cell table:number-columns-repeated=\"1022\"/>\
+             </table:table-row>",
+            cell("a"),
+            cell("b")
+        ));
+        assert_eq!(rows_of(&xml), ["a,b"]);
+    }
+
+    #[test]
+    fn repeated_empty_cells_between_values_keep_positions() {
+        let xml = sheet(&format!(
+            "<table:table-row>{}\
+             <table:table-cell table:number-columns-repeated=\"2\"/>{}\
+             </table:table-row>",
+            cell("a"),
+            cell("b")
+        ));
+        assert_eq!(rows_of(&xml), ["a,,,b"]);
+    }
+
+    #[test]
+    fn blank_rows_keep_their_place_and_trailing_blank_rows_are_dropped() {
+        let blank = "<table:table-row>\
+                     <table:table-cell table:number-columns-repeated=\"4\"/>\
+                     </table:table-row>";
+        let xml = sheet(&format!(
+            "<table:table-row>{}</table:table-row>{blank}\
+             <table:table-row>{}</table:table-row>{blank}{blank}",
+            cell("a"),
+            cell("b")
+        ));
+        assert_eq!(rows_of(&xml), ["a", "", "b"]);
+    }
+
+    #[test]
+    fn repeated_cell_with_text_repeats_the_text() {
+        let xml = sheet(
+            "<table:table-row><table:table-cell table:number-columns-repeated=\"3\">\
+             <text:p>x</text:p></table:table-cell></table:table-row>",
+        );
+        assert_eq!(rows_of(&xml), ["x,x,x"]);
+    }
+
+    #[test]
+    fn huge_repeat_count_is_capped_at_the_column_limit() {
+        let xml = sheet(&format!(
+            "<table:table-row>\
+             <table:table-cell table:number-columns-repeated=\"2147483647\"/>{}\
+             </table:table-row>\
+             <table:table-row><table:table-cell table:number-columns-repeated=\"2147483647\">\
+             <text:p>y</text:p></table:table-cell></table:table-row>",
+            cell("z")
+        ));
+        let rows = rows_of(&xml);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].split(',').count(), MAX_COLUMNS);
+        assert!(rows[0].ends_with(",z"));
+        assert_eq!(rows[1].split(',').count(), MAX_COLUMNS);
+    }
+
+    #[test]
+    fn repetition_output_is_bounded_for_the_whole_document() {
+        // 200 rows, each one 1 KB cell repeated to the column limit: 3.2 GB
+        // if expanded in full, from about 220 KB of XML.
+        let text = "w".repeat(1024);
+        let row = format!(
+            "<table:table-row><table:table-cell table:number-columns-repeated=\"16384\">\
+             <text:p>{text}</text:p></table:table-cell></table:table-row>"
+        );
+        let xml = sheet(&row.repeat(200));
+        let (out, _) = parse_tables(&xml).unwrap();
+        assert!(out.len() <= MAX_REPEAT_OUTPUT + xml.len(), "{}", out.len());
+        assert_eq!(out.lines().count(), 1 + 200);
     }
 }

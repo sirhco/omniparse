@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **ML OCR (`ocr-ml`) could not download its models.** The `.rten` model
+  files were removed from the upstream `ocrs-models` bucket (HTTP 403), so
+  `ocr-ml` failed on first use and the Docker image build failed from 0.4.2
+  on. omniparse now uses the upstream ONNX models (`text-detection.onnx`,
+  `text-recognition.onnx`, ~12 MB), pinned by SHA-256, via `ocrs` 0.14 and
+  `rten` 0.28. Text recognised from the test images is unchanged. Cached
+  `.rten` files are no longer used; run `omniparse models download` again.
+- **A tiny ODS file could exhaust memory.** `table:number-columns-repeated`
+  was used as an unbounded loop count. Repeats now stop at the 16,384-column
+  limit, and what repetition adds to a document is capped at 64 MB. Empty
+  cells at the end of a row (LibreOffice pads rows this way) no longer add
+  trailing commas, blank rows inside a table are kept as empty lines,
+  blank rows at its end are dropped, and a repeated cell with text repeats
+  its text.
+
+### Changed
+- **`ocr-ml` needs Rust 1.94** (`rten` 0.28; the ONNX loader starts at
+  0.25, which already needs 1.94). Every other feature still builds on the
+  crate's rust-version, 1.89.
+
 ## [0.4.4] - 2026-12-09
 
 ### Security

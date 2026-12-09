@@ -27,7 +27,7 @@
 #                  Format parsers bundled by default.
 #
 # Ship the production `web_service_prod` example binary plus the
-# pre-downloaded, SHA-256-verified rten models at `/opt/omniparse/models`.
+# pre-downloaded, SHA-256-verified ONNX models at `/opt/omniparse/models`.
 # Override the model directory at runtime with
 # `-e OMNIPARSE_OCR_MODELS=/path -v host/models:/path`.
 #
