@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Markdown files were extracted as plain text.** Path-based detection
+  labelled any unrecognized UTF-8 file `text/plain` before the extension
+  fallback could run, so `.md` never reached the Markdown parser. A
+  `text/*` extension (`.md`, `.csv`, `.tsv`, `.css`, ...) now refines a
+  plain-text guess. Non-text extensions still don't override content, so a
+  `.json` file containing prose stays `text/plain`. Side effect: a
+  single-column `.csv` now reaches the CSV parser, with
+  `detection_confidence` 0.4 (extension) instead of 0.7.
+- **Plain text with a comma in its first line was misdetected as CSV** and
+  then failed in the CSV parser. This included the repo's own
+  `test_data/text/sample.txt` ("Hello, World!"). Content is now treated as
+  delimited data only when at least two rows have the same number (two or
+  more) of comma- or tab-separated fields. The check understands quoting, so
+  `"Smith, J"` counts as one field. A row cut off by the 8 KB detection
+  sample is ignored. Text that fails this check extracts as `text/plain`
+  instead of erroring; files with a `.csv` / `.tsv` extension still reach
+  the CSV parser.
+- **CSS `rule_count` / `selector_count` stopped after the first rule.**
+  The analyzer never decremented its brace depth. `@import url("...")`
+  entries are now included in `imports`, and `@import` preludes are no
+  longer counted as selectors.
+
+### Added
+- `tests/fixture_coverage_test.rs`: end-to-end `extract_from_path` tests for
+  HTML, CSS, RTF, Markdown, XLSX, PPTX, ODS, ODP, SVG, WebP, MP3 and
+  encrypted/corrupted XLSX. A missing fixture fails the test instead of
+  being skipped.
+- `examples/create_coverage_fixtures.rs` plus the generated fixtures
+  (`test_data/text/sample.{html,css,rtf,md}`, `test_data/image/sample.{svg,webp}`,
+  `test_data/audio/sample.mp3`). The previously ungenerated XLSX/PPTX/ODS/ODP
+  fixtures are now committed too.
+- `MIGRATION_v0.4.md`: upgrade notes from 0.2.x/0.3.x to 0.4.x, covering the
+  missing `python` feature, `default-features = false` now dropping PDF,
+  previously failing inputs that now succeed, and the `models` subcommand.
+  `MIGRATION_v0.3.0.md` now points to it where 0.4 changed its advice.
+
 ## [0.4.1] - 2026-06-08
 
 ### Changed

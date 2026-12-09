@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100">
+  <title>Sample SVG</title>
+  <desc>An SVG fixture for omniparse tests.</desc>
+  <rect x="10" y="10" width="50" height="50"/>
+  <circle cx="120" cy="40" r="20"/>
+  <text x="10" y="90">fixture label</text>
+</svg>

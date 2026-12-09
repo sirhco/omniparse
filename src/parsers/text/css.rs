@@ -18,53 +18,63 @@ impl CssParser {
         let mut input = ParserInput::new(css_content);
         let mut parser = CssParserImpl::new(&mut input);
 
+        // True while inside a style rule's selector prelude (as opposed to an
+        // at-rule prelude such as `@import ... ;` or `@media ... {`).
         let mut in_selector = false;
-        let mut brace_depth = 0;
+        let mut in_at_rule = false;
 
-        // Parse tokens to count rules, selectors, and extract @import statements
+        // Iterate top-level tokens only. cssparser hands back a `{ ... }` as a
+        // single CurlyBracketBlock token and skips its contents on the next
+        // call, so declarations inside rules are never seen here.
         loop {
             let token = match parser.next_including_whitespace_and_comments() {
-                Ok(t) => t,
+                Ok(t) => t.clone(),
                 Err(_) => break,
             };
 
             match token {
                 Token::AtKeyword(keyword) => {
-                    if keyword.eq_ignore_ascii_case("import") {
-                        // Try to extract the import URL
-                        if let Ok(import_url) = Self::extract_import_url(&mut parser) {
-                            imports.push(import_url);
-                        }
+                    in_at_rule = true;
+                    in_selector = false;
+                    if keyword.eq_ignore_ascii_case("import")
+                        && let Ok(import_url) = Self::extract_import_url(&mut parser)
+                    {
+                        imports.push(import_url);
                     }
+                }
+                Token::Semicolon => {
+                    // Ends a block-less at-rule such as @import / @charset.
+                    in_at_rule = false;
+                    in_selector = false;
                 }
                 Token::CurlyBracketBlock => {
-                    // Each curly bracket block typically represents a rule
-                    if brace_depth == 0 {
-                        rule_count += 1;
-                        if in_selector {
-                            selector_count += 1;
-                            in_selector = false;
-                        }
-                    }
-                    brace_depth += 1;
-                }
-                Token::Comma => {
-                    // Commas in selector lists indicate multiple selectors
-                    if brace_depth == 0 && in_selector {
+                    rule_count += 1;
+                    if in_selector {
                         selector_count += 1;
                     }
+                    in_selector = false;
+                    in_at_rule = false;
                 }
-                Token::Ident(_) | Token::Hash(_) | Token::Delim('.') => {
-                    // These tokens indicate we're in a selector
-                    if brace_depth == 0 {
-                        in_selector = true;
-                    }
+                Token::Comma if in_selector => {
+                    // Commas in selector lists indicate multiple selectors
+                    selector_count += 1;
+                }
+                Token::Ident(_)
+                | Token::IDHash(_)
+                | Token::Hash(_)
+                | Token::Delim('.')
+                | Token::Delim('*')
+                | Token::SquareBracketBlock
+                | Token::Colon
+                    if !in_at_rule =>
+                {
+                    in_selector = true;
                 }
                 _ => {}
             }
         }
 
-        // If we ended with a selector that wasn't counted, count it
+        // A trailing selector with no `{` block (truncated stylesheet)
         if in_selector {
             selector_count += 1;
         }
@@ -81,15 +91,17 @@ impl CssParser {
                 Ok(Token::QuotedString(s)) => return Ok(s.to_string()),
                 Ok(Token::UnquotedUrl(s)) => return Ok(s.to_string()),
                 Ok(Token::Function(name)) if name.eq_ignore_ascii_case("url") => {
-                    // Parse url() function - look for string inside
-                    loop {
-                        match parser.next_including_whitespace_and_comments() {
-                            Ok(Token::WhiteSpace(_)) => continue,
-                            Ok(Token::QuotedString(s)) => return Ok(s.to_string()),
-                            Ok(Token::UnquotedUrl(s)) => return Ok(s.to_string()),
-                            _ => return Err(()),
-                        }
-                    }
+                    // `url("x")` tokenizes as a Function whose argument lives in
+                    // a nested block; plain `next()` would skip straight past it.
+                    return parser
+                        .parse_nested_block(|inner| {
+                            let location = inner.current_source_location();
+                            match inner.next() {
+                                Ok(Token::QuotedString(s)) => Ok(s.to_string()),
+                                _ => Err(location.new_custom_error::<(), ()>(())),
+                            }
+                        })
+                        .map_err(|_| ());
                 }
                 _ => return Err(()),
             }
@@ -205,11 +217,13 @@ body {
         let result = parser.parse(css_content.as_bytes(), "text/css").unwrap();
 
         // Check that imports are extracted
-        if let Some(MetadataValue::Text(imports)) = result.metadata.get("imports") {
-            assert!(imports.contains("base.css") || imports.contains("theme.css"));
-        } else {
-            panic!("Expected imports in metadata");
-        }
+        assert_eq!(
+            result.metadata.get("imports"),
+            Some(&MetadataValue::Text("base.css, theme.css".to_string()))
+        );
+        // The @import preludes must not be counted as selectors.
+        assert_eq!(result.metadata.get("rule_count"), Some(&MetadataValue::Number(1)));
+        assert_eq!(result.metadata.get("selector_count"), Some(&MetadataValue::Number(1)));
     }
 
     #[test]
@@ -223,19 +237,10 @@ h1, h2, h3 { color: blue; }
 
         let result = parser.parse(css_content.as_bytes(), "text/css").unwrap();
 
-        // Check rule count
-        if let Some(MetadataValue::Number(count)) = result.metadata.get("rule_count") {
-            assert!(*count > 0, "Should have at least one rule");
-        } else {
-            panic!("Expected rule_count in metadata");
-        }
-
-        // Check selector count
-        if let Some(MetadataValue::Number(count)) = result.metadata.get("selector_count") {
-            assert!(*count > 0, "Should have at least one selector");
-        } else {
-            panic!("Expected selector_count in metadata");
-        }
+        // body / h1, h2, h3 / .container
+        assert_eq!(result.metadata.get("rule_count"), Some(&MetadataValue::Number(3)));
+        // body, h1, h2, h3, .container
+        assert_eq!(result.metadata.get("selector_count"), Some(&MetadataValue::Number(5)));
     }
 
     #[test]

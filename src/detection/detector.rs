@@ -38,6 +38,41 @@ pub trait Detector {
 }
 
 /// Main type detector implementation
+/// How many leading bytes `detect_from_path` reads for detection.
+const DETECTION_SAMPLE_SIZE: usize = 8192;
+
+/// Most rows inspected when deciding whether text is delimited data.
+const DELIMITED_SAMPLE_ROWS: usize = 50;
+
+/// Whether `text` reads as comma- or tab-separated data: at least two rows,
+/// at least two fields per row, and the same field count on every row
+/// (quote-aware, so `"Smith, J"` is one field). A comma in the first line
+/// of prose is not enough.
+///
+/// When `truncated` is set the text is a prefix of a larger file, so its
+/// last line may be a partial row and is ignored.
+fn looks_like_delimited(text: &str, truncated: bool) -> bool {
+    let mut sample = text;
+    if truncated && let Some(cut) = sample.rfind('\n') {
+        sample = &sample[..cut];
+    }
+    b",\t".iter().any(|&delimiter| {
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(delimiter)
+            .has_headers(false)
+            .flexible(false)
+            .from_reader(sample.as_bytes());
+        let mut rows = 0;
+        for record in reader.records().take(DELIMITED_SAMPLE_ROWS) {
+            match record {
+                Ok(r) if r.len() >= 2 => rows += 1,
+                _ => return false,
+            }
+        }
+        rows >= 2
+    })
+}
+
 pub struct TypeDetector {
     magic_patterns: Vec<MagicPattern>,
 }
@@ -106,7 +141,7 @@ impl TypeDetector {
     pub fn detect_from_path(&self, path: &Path) -> Result<DetectionResult> {
         // Read first 8KB for magic byte detection
         let mut file = File::open(path)?;
-        let mut buffer = vec![0u8; 8192];
+        let mut buffer = vec![0u8; DETECTION_SAMPLE_SIZE];
         let bytes_read = file.read(&mut buffer)?;
         buffer.truncate(bytes_read);
         
@@ -145,6 +180,9 @@ impl TypeDetector {
         
         // Try content analysis
         if let Some((mime_type, confidence)) = self.analyze_content(&buffer) {
+            if let Some(refined) = self.refine_plain_text(&mime_type, path) {
+                return Ok(refined);
+            }
             return Ok(DetectionResult {
                 mime_type,
                 confidence,
@@ -216,12 +254,9 @@ impl TypeDetector {
             }
             
             // Check for CSV-like content
-            if text.lines().count() > 1 {
-                let first_line = text.lines().next().unwrap_or("");
-                if first_line.contains(',') || first_line.contains('\t') {
-                    let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
-                    return Some(("text/csv".to_string(), confidence));
-                }
+            if looks_like_delimited(text, data.len() >= DETECTION_SAMPLE_SIZE) {
+                let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
+                return Some(("text/csv".to_string(), confidence));
             }
             
             // Default to plain text
@@ -279,6 +314,26 @@ impl TypeDetector {
         css_indicators >= 2
     }
     
+    /// Content analysis labels any UTF-8 text it can't classify as
+    /// `text/plain`, which would stop the extension fallback from ever
+    /// running. Let the extension refine that guess, but only to another
+    /// `text/*` type (Markdown, CSV, CSS, ...): those parsers accept any text,
+    /// whereas e.g. `.json` content that isn't JSON should stay plain text.
+    fn refine_plain_text(&self, content_mime: &str, path: &Path) -> Option<DetectionResult> {
+        if content_mime != "text/plain" {
+            return None;
+        }
+        let (mime_type, confidence) = self.detect_from_extension(path)?;
+        if !mime_type.starts_with("text/") || mime_type == "text/plain" {
+            return None;
+        }
+        Some(DetectionResult {
+            mime_type,
+            confidence,
+            detected_by: DetectionMethod::Extension,
+        })
+    }
+
     /// Detect from file extension as fallback
     fn detect_from_extension(&self, path: &Path) -> Option<(String, f32)> {
         let extension = path.extension()?.to_str()?.to_lowercase();
@@ -395,13 +450,18 @@ impl Detector for TypeDetector {
         
         // Try content analysis
         if let Some((mime_type, confidence)) = self.analyze_content(data) {
+            if let Some(refined) =
+                filename.and_then(|f| self.refine_plain_text(&mime_type, Path::new(f)))
+            {
+                return refined;
+            }
             return DetectionResult {
                 mime_type,
                 confidence,
                 detected_by: DetectionMethod::ContentAnalysis,
             };
         }
-        
+
         // Try extension if filename provided
         if let Some(filename) = filename {
             let path = Path::new(filename);

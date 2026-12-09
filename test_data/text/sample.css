@@ -1,0 +1,15 @@
+@import url("base.css");
+
+/* Sample stylesheet for omniparse tests */
+body {
+  font-family: sans-serif;
+  color: #333;
+}
+
+h1, h2 {
+  margin: 0;
+}
+
+.container > .item {
+  padding: 4px;
+}

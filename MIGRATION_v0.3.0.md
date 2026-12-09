@@ -38,6 +38,10 @@ If you want the smallest build, opt out explicitly:
 omniparse = { version = "0.3", default-features = false }
 ```
 
+> **0.4.1 note:** PDF support also became a default feature (`pdf`) in
+> 0.4.1, so on 0.4.x `default-features = false` removes PDF too. See
+> [`MIGRATION_v0.4.md`](MIGRATION_v0.4.md#2-default-features--false-now-removes-formats).
+
 New optional features:
 
 ```
@@ -111,6 +115,12 @@ Full replacement map:
 | `tiff_ImageLength`     | (use top-level `height`)   |
 | `tiff_ImageDescription`| `image_description`        |
 
+The remaining 0.2 placeholder keys (`tiff_BitsPerSample`,
+`tiff_Compression`, `tiff_PhotometricInterpretation`, `tiff_StripOffsets`,
+`tiff_SamplesPerPixel`, `tiff_RowsPerStrip`, `tiff_XResolution`,
+`tiff_YResolution`, `tiff_PlanarConfiguration`, `tiff_ResolutionUnit`) have
+no replacement. They never carried real values.
+
 ### Detection: `<?xml` alone no longer triggers `image/svg+xml`
 
 v0.2's magic table mapped the bare `<?xml` header to SVG, which caused
@@ -119,6 +129,10 @@ Custom parsers registered for XML-like formats will now see their MIME
 types correctly.
 
 ## 3. Source-level breaks
+
+The OCR items below (`FeatureVec`, prototype JSON, `OMNIPARSE_OCR_PROTOTYPES`)
+only affect code written against **0.3 pre-release builds**. 0.2.x had no
+OCR module, so upgrades from 0.2.x can skip them.
 
 ### `FeatureVec` (OCR internals)
 
@@ -189,11 +203,13 @@ bundled set intentionally.
 
 ## 4. What's *not* broken
 
-- All existing public APIs from v0.2 (`extract_from_path`,
+- All existing public Rust APIs from v0.2 (`extract_from_path`,
   `extract_from_bytes`, `extract_from_path_async`, `supported_mime_types`,
   `is_mime_supported`, `core::Extractor`, `Parser` trait,
   `ParserRegistry::register`, `TypeDetector`, `Content`, `Metadata`,
-  `MetadataValue`) are source-compatible.
+  `MetadataValue`) are source-compatible. The exception is the PyO3
+  `python` feature from 0.2.1, which was never carried into 0.3; see
+  [`MIGRATION_v0.4.md`](MIGRATION_v0.4.md#1-python-bindings-are-not-part-of-03-or-04).
 - The CLI binary accepts the same flags.
 - All v0.2 metadata keys that corresponded to real values still exist with
   the same meanings.

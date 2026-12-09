@@ -128,6 +128,50 @@ fn test_content_analysis_csv_detection() {
     assert_eq!(result.detected_by, DetectionMethod::ContentAnalysis);
 }
 
+/// Prose whose first line happens to contain a comma is not CSV: the
+/// following lines don't have a matching number of fields.
+#[test]
+fn test_prose_with_comma_in_first_line_is_plain_text() {
+    let detector = TypeDetector::new();
+    let text = b"Hello, World!\nThis is a sample plain text file for testing.\nIt contains multiple lines.\n";
+    assert_eq!(detector.detect_from_bytes(text).mime_type, "text/plain");
+}
+
+#[test]
+fn test_csv_detection_requires_consistent_field_counts() {
+    let detector = TypeDetector::new();
+    let ragged = b"a,b,c\n1,2\n3,4,5,6\n";
+    assert_eq!(detector.detect_from_bytes(ragged).mime_type, "text/plain");
+}
+
+#[test]
+fn test_csv_detection_handles_quoted_commas_and_tabs() {
+    let detector = TypeDetector::new();
+    let quoted = b"name,address\n\"Smith, J\",\"1 Main St, Springfield\"\nDoe,Elm\n";
+    assert_eq!(detector.detect_from_bytes(quoted).mime_type, "text/csv");
+    let tsv = b"name\tage\nAlice\t30\nBob\t25\n";
+    assert_eq!(detector.detect_from_bytes(tsv).mime_type, "text/csv");
+}
+
+/// Path detection only samples the first 8 KB, which can cut the last row
+/// short. That partial row must not disqualify an otherwise valid CSV.
+#[test]
+fn test_large_csv_with_truncated_sample_is_still_csv() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("big.dat");
+    let mut body = String::from("id,name,score\n");
+    for i in 0..2000 {
+        body.push_str(&format!("{i},user{i},{}\n", i * 7));
+    }
+    assert!(body.len() > 8192);
+    std::fs::write(&path, body).unwrap();
+    assert_eq!(detector_mime(&path), "text/csv");
+}
+
+fn detector_mime(path: &std::path::Path) -> String {
+    TypeDetector::new().detect_from_path(path).unwrap().mime_type
+}
+
 #[test]
 fn test_content_analysis_plain_text_detection() {
     let detector = TypeDetector::new();
