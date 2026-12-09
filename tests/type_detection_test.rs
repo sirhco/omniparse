@@ -603,3 +603,25 @@ fn large_xlsx_extracts_by_path() {
         other => panic!("expected text, got {other:?}"),
     }
 }
+
+/// Path detection (whole-file OLE2 directory) and byte detection must agree on
+/// the subtype of every committed legacy Office fixture.
+#[test]
+fn test_ole2_fixtures_path_and_bytes_detection_agree() {
+    let detector = TypeDetector::new();
+    for (name, expected) in [
+        ("sample.doc", "application/msword"),
+        ("sample.xls", "application/vnd.ms-excel"),
+        ("sample.ppt", "application/vnd.ms-powerpoint"),
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("test_data/document")
+            .join(name);
+        let by_path = detector.detect_from_path(&path).expect("detect from path");
+        let bytes = std::fs::read(&path).expect("read fixture");
+        let by_bytes = detector.detect_from_bytes(&bytes);
+        assert_eq!(by_path.mime_type, expected, "{name} by path");
+        assert_eq!(by_bytes.mime_type, expected, "{name} by bytes");
+        assert_eq!(by_path.detected_by, DetectionMethod::MagicBytes, "{name}");
+    }
+}

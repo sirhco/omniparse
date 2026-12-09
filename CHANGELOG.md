@@ -56,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `legacy_parse_strategy` (`structured` / `byte_scan`); `parser_note` is now
   only set on the `byte_scan` path. Encrypted DOCs return
   `ParseError("File is password-protected or encrypted")`.
+- **OLE2 (DOC/XLS/PPT) subtype detection searched the file for "Word" and
+  "Book".** A spreadsheet containing the word "Word" was detected as
+  `application/msword`, and path and byte detection could disagree (path
+  looked at an 8 KB sample, bytes at the whole file). Detection now reads
+  the container's root directory and matches exact stream names
+  (`WordDocument`, `Workbook`/`Book`, `PowerPoint Document`); path and byte
+  detection agree. New `omniparse::detection::magic::detect_ole2_container_type`.
 
 ### Added
 - `tests/fixture_coverage_test.rs`: end-to-end `extract_from_path` tests for

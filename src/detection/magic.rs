@@ -128,6 +128,53 @@ pub fn detect_zip_container_type<R: Read + Seek>(reader: R) -> Option<String> {
     None
 }
 
+/// Map the root-storage entries of an opened OLE2 container to a MIME type.
+///
+/// Only exact stream names count: `WordDocument` (DOC), `Workbook` / `Book`
+/// (XLS), `PowerPoint Document` (PPT). A real file carries only one of them.
+fn classify_ole2_root<F: Read + Seek>(cf: &cfb::CompoundFile<F>) -> Option<(String, f32)> {
+    let names: Vec<String> = cf
+        .read_root_storage()
+        .map(|e| e.name().to_string())
+        .collect();
+    let has = |wanted: &str| names.iter().any(|n| n == wanted);
+
+    if has("WordDocument") {
+        Some(("application/msword".to_string(), 0.90))
+    } else if has("Workbook") || has("Book") {
+        Some(("application/vnd.ms-excel".to_string(), 0.90))
+    } else if has("PowerPoint Document") {
+        Some(("application/vnd.ms-powerpoint".to_string(), 0.90))
+    } else {
+        None
+    }
+}
+
+/// Detect the subtype of an OLE2 (Compound File) container from its root
+/// directory: DOC, XLS or PPT.
+///
+/// Takes any seekable reader, so `TypeDetector::detect_from_path` can pass
+/// the whole file rather than its 8 KB sample. Returns `None` if the reader
+/// is not a readable OLE2 container or its root holds none of the known
+/// streams.
+pub fn detect_ole2_container_type<R: Read + Seek>(reader: R) -> Option<(String, f32)> {
+    let cf = cfb::CompoundFile::open(reader).ok()?;
+    classify_ole2_root(&cf)
+}
+
+/// Classify an OLE2 container read through `reader`; if the container cannot
+/// be opened (e.g. `sample` is a truncated prefix), fall back to scanning
+/// `sample` for the exact stream names.
+pub(crate) fn detect_ole2_type_with_fallback<R: Read + Seek>(
+    reader: R,
+    sample: &[u8],
+) -> Option<(String, f32)> {
+    match cfb::CompoundFile::open(reader) {
+        Ok(cf) => classify_ole2_root(&cf),
+        Err(_) => scan_ole2_stream_names(sample),
+    }
+}
+
 /// Detect OLE2 format type by examining the directory structure
 /// Returns the specific MIME type if it's a recognized OLE2 document (DOC, XLS, PPT), None otherwise
 pub fn detect_ole2_type(data: &[u8]) -> Option<(String, f32)> {
@@ -136,34 +183,23 @@ pub fn detect_ole2_type(data: &[u8]) -> Option<(String, f32)> {
         return None;
     }
 
-    // OLE2 files contain directory entries that identify the document type
-    // We'll search for specific stream names that are unique to each format
+    detect_ole2_type_with_fallback(Cursor::new(data), data)
+}
 
-    // Convert data to searchable format for stream name detection
-    // Stream names in OLE2 are stored in the directory entries
-
-    // Look for Word-specific streams
-    // Word documents contain "WordDocument" stream
-    if contains_stream_name(data, b"WordDocument") || contains_stream_name(data, b"Word") {
+/// Fallback for buffers `cfb` cannot open: search for the exact stream names
+/// (ASCII or UTF-16LE). Shorter names such as `Word`, `Book` or
+/// `Current User` are deliberately not matched; they also occur in ordinary
+/// document text and misrouted files.
+fn scan_ole2_stream_names(data: &[u8]) -> Option<(String, f32)> {
+    if contains_stream_name(data, b"WordDocument") {
         return Some(("application/msword".to_string(), 0.90));
     }
-
-    // Look for Excel-specific streams
-    // Excel workbooks contain "Workbook" or "Book" stream
-    if contains_stream_name(data, b"Workbook") || contains_stream_name(data, b"Book") {
+    if contains_stream_name(data, b"Workbook") {
         return Some(("application/vnd.ms-excel".to_string(), 0.90));
     }
-
-    // Look for PowerPoint-specific streams
-    // PowerPoint presentations contain "PowerPoint Document" or "Current User" stream
-    if contains_stream_name(data, b"PowerPoint Document")
-        || contains_stream_name(data, b"Current User")
-    {
+    if contains_stream_name(data, b"PowerPoint Document") {
         return Some(("application/vnd.ms-powerpoint".to_string(), 0.90));
     }
-
-    // If we can't determine the specific type, return None
-    // This will allow fallback to extension-based detection
     None
 }
 
@@ -375,15 +411,80 @@ mod tests {
         let mut data = vec![0u8; 1024];
         // OLE2 header
         data[0..8].copy_from_slice(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1");
-        // Add "Current User" in UTF-16LE somewhere in the data (PPT-specific)
-        let current_user_utf16 = to_utf16le(b"Current User");
-        data[512..512 + current_user_utf16.len()].copy_from_slice(&current_user_utf16);
+        // Add "PowerPoint Document" in UTF-16LE somewhere in the data. This
+        // buffer is not a valid container, so it exercises the name-scan
+        // fallback, which matches only exact stream names (not "Current User").
+        let ppt_utf16 = to_utf16le(b"PowerPoint Document");
+        data[512..512 + ppt_utf16.len()].copy_from_slice(&ppt_utf16);
 
         let result = detect_ole2_type(&data);
         assert!(result.is_some());
         let (mime_type, confidence) = result.unwrap();
         assert_eq!(mime_type, "application/vnd.ms-powerpoint");
         assert_eq!(confidence, 0.90);
+    }
+
+    /// Build a real in-memory OLE2 container holding the given streams.
+    fn build_ole2(streams: &[(&str, &[u8])]) -> Vec<u8> {
+        use std::io::Write;
+        let mut cf =
+            cfb::CompoundFile::create(Cursor::new(Vec::new())).expect("create OLE2 container");
+        for (name, bytes) in streams {
+            let mut stream = cf.create_stream(name).expect("create stream");
+            stream.write_all(bytes).expect("write stream");
+        }
+        cf.flush().expect("flush container");
+        cf.into_inner().into_inner()
+    }
+
+    /// Text in both ASCII and UTF-16LE, as it might appear in stream content.
+    fn ascii_and_utf16(text: &str) -> Vec<u8> {
+        let mut out = text.as_bytes().to_vec();
+        out.extend(to_utf16le(text.as_bytes()));
+        out
+    }
+
+    #[test]
+    fn test_ole2_workbook_containing_word_text_is_excel() {
+        let mut content = ascii_and_utf16("Word processor");
+        content.extend(ascii_and_utf16("WordDocument"));
+        let data = build_ole2(&[("Workbook", &content)]);
+
+        let (mime, confidence) = detect_ole2_type(&data).expect("detected");
+        assert_eq!(mime, "application/vnd.ms-excel");
+        assert_eq!(confidence, 0.90);
+        assert_eq!(
+            detect_ole2_container_type(Cursor::new(&data)).map(|(m, _)| m),
+            Some("application/vnd.ms-excel".to_string())
+        );
+    }
+
+    #[test]
+    fn test_ole2_powerpoint_containing_word_and_book_text_is_ppt() {
+        let content = ascii_and_utf16("Word and Book");
+        let data = build_ole2(&[
+            ("PowerPoint Document", &content),
+            ("Current User", &content),
+        ]);
+
+        let (mime, _) = detect_ole2_type(&data).expect("detected");
+        assert_eq!(mime, "application/vnd.ms-powerpoint");
+    }
+
+    #[test]
+    fn test_ole2_word_document_containing_workbook_text_is_doc() {
+        let content = ascii_and_utf16("Workbook");
+        let data = build_ole2(&[("WordDocument", &content), ("1Table", &content)]);
+
+        let (mime, _) = detect_ole2_type(&data).expect("detected");
+        assert_eq!(mime, "application/msword");
+    }
+
+    #[test]
+    fn test_ole2_unrelated_stream_is_none() {
+        let data = build_ole2(&[("Foo", b"nothing to see")]);
+        assert!(detect_ole2_type(&data).is_none());
+        assert!(detect_ole2_container_type(Cursor::new(&data)).is_none());
     }
 
     #[test]

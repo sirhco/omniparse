@@ -2,8 +2,8 @@
 
 use super::confidence::calculate_confidence;
 use super::magic::{
-    MagicPattern, detect_ole2_type, detect_openxml_type, detect_zip_container_type,
-    get_magic_patterns,
+    MagicPattern, detect_ole2_type, detect_ole2_type_with_fallback, detect_openxml_type,
+    detect_zip_container_type, get_magic_patterns,
 };
 use crate::core::Result;
 use std::fs::File;
@@ -167,9 +167,13 @@ impl TypeDetector {
 
         // Check for OLE2 formats (DOC, XLS, PPT)
         // This needs to be done before generic OLE2 detection
-        if buffer.len() >= 8
+        // The directory can sit anywhere in the file, so open the container
+        // from the file itself; the 8 KB sample is only scanned for stream
+        // names if the file cannot be opened as a container.
+        if buffer.len() >= 512
             && &buffer[0..8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
-            && let Some((mime_type, confidence)) = detect_ole2_type(&buffer)
+            && let Some((mime_type, confidence)) =
+                detect_ole2_type_with_fallback(File::open(path)?, &buffer)
         {
             return Ok(DetectionResult {
                 mime_type,
