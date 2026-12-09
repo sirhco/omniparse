@@ -2,10 +2,10 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
 use crate::utils::security::{
     FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
 };
-use quick_xml::Reader;
 use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -76,12 +76,10 @@ fn extract_slides(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(String, us
 
 /// Parse slides from content.xml
 fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
     let mut all_text = String::new();
     let mut slide_count = 0;
-    let mut buf = Vec::new();
 
     let mut in_page = false;
     let mut in_text_element = false;
@@ -89,14 +87,14 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
     let mut slide_name = String::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) | Ok(XmlEvent::Other(Event::Empty(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
                 match local_name {
-                    b"page" => {
+                    "page" => {
                         in_page = true;
                         slide_count += 1;
                         current_slide_text.clear();
@@ -104,24 +102,21 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                         // Extract slide name from draw:name attribute
                         for attr in e.attributes() {
                             if let Ok(attr) = attr
-                                && attr.key.local_name().as_ref() == b"name"
+                                && attr.key.local_name().as_ref() == "name"
                             {
-                                slide_name = String::from_utf8_lossy(&attr.value).to_string();
+                                slide_name = attr.value.to_string();
                                 break;
                             }
                         }
                     }
-                    b"p" if in_page => {
+                    "p" if in_page => {
                         // Paragraph element - we'll collect text from it
                         in_text_element = true;
                     }
                     _ => {}
                 }
             }
-            Ok(Event::Text(e)) if in_text_element => {
-                let content = e
-                    .unescape()
-                    .map_err(|e| Error::ParseError(format!("Failed to unescape text: {}", e)))?;
+            Ok(XmlEvent::Text(content)) if in_text_element => {
                 let text = content.trim();
                 if !text.is_empty() {
                     if !current_slide_text.is_empty() && !current_slide_text.ends_with('\n') {
@@ -130,19 +125,19 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                     current_slide_text.push_str(text);
                 }
             }
-            Ok(Event::End(ref e)) => {
+            Ok(XmlEvent::Other(Event::End(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
                 let local_name = local_name_bytes.as_ref();
 
                 match local_name {
-                    b"p" => {
+                    "p" => {
                         in_text_element = false;
                         if !current_slide_text.is_empty() && !current_slide_text.ends_with('\n') {
                             current_slide_text.push('\n');
                         }
                     }
-                    b"page" => {
+                    "page" => {
                         in_page = false;
 
                         // Add slide separator and content
@@ -157,7 +152,7 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
                     _ => {}
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => {
                 return Err(Error::ParseError(format!(
                     "Error parsing content.xml: {}",
@@ -166,7 +161,6 @@ fn parse_slides(xml_content: &str) -> Result<(String, usize)> {
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok((all_text, slide_count))
@@ -191,25 +185,20 @@ fn extract_metadata(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Metadata>
 
 /// Parse meta properties XML
 fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<()> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
-    let mut buf = Vec::new();
     let mut current_element = String::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
-                let local_name = String::from_utf8_lossy(local_name_bytes.as_ref());
+                let local_name = local_name_bytes.as_ref();
                 current_element = local_name.to_string();
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if !current_element.is_empty() {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -240,14 +229,13 @@ fn parse_meta_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                     }
                 }
             }
-            Ok(Event::End(_)) => {
+            Ok(XmlEvent::Other(Event::End(_))) => {
                 current_element.clear();
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => return Err(Error::ParseError(format!("Error parsing meta.xml: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(())

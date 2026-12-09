@@ -118,12 +118,12 @@ fn zip_parser_flags_unsafe_paths() {
     // Minimal in-memory zip with one safe and one path-traversal entry.
     use std::io::Write;
     use zip::ZipWriter;
-    use zip::write::FileOptions;
+    use zip::write::SimpleFileOptions;
 
     let mut buf = Vec::new();
     {
         let mut zip = ZipWriter::new(std::io::Cursor::new(&mut buf));
-        let opts: FileOptions = FileOptions::default();
+        let opts = SimpleFileOptions::default();
         zip.start_file("safe.txt", opts).unwrap();
         zip.write_all(b"ok").unwrap();
         zip.start_file("../escape.txt", opts).unwrap();
@@ -142,12 +142,12 @@ fn zip_parser_flags_unsafe_paths() {
 fn zip_parser_clean_archive_reports_no_unsafe_paths() {
     use std::io::Write;
     use zip::ZipWriter;
-    use zip::write::FileOptions;
+    use zip::write::SimpleFileOptions;
 
     let mut buf = Vec::new();
     {
         let mut zip = ZipWriter::new(std::io::Cursor::new(&mut buf));
-        let opts: FileOptions = FileOptions::default();
+        let opts = SimpleFileOptions::default();
         zip.start_file("docs/readme.md", opts).unwrap();
         zip.write_all(b"hello").unwrap();
         zip.finish().unwrap();

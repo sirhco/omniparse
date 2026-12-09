@@ -315,3 +315,4 @@ pub mod audio;
 pub mod document;
 pub mod image;
 pub mod text;
+pub(crate) mod xml_text;

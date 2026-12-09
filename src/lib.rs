@@ -33,7 +33,7 @@
 //! | `ocr`           | off     | Classical OCR pipeline                |
 //! | `ocr-train`     | off     | TTF → prototype trainer               |
 //! | `ocr-parallel`  | off     | Parallel per-region recognition       |
-//! | `ocr-ml`        | off     | ML OCR backend (ocrs + rten); Rust 1.89+ |
+//! | `ocr-ml`        | off     | ML OCR backend (ocrs + rten)          |
 //!
 //! ## Acknowledgments
 //!

@@ -2,10 +2,10 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
 use crate::utils::security::{
     FileSizeLimits, check_xml_bomb, validate_file_size, validate_zip_structure,
 };
-use quick_xml::Reader;
 use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -67,7 +67,10 @@ impl Parser for PptxParser {
 fn check_for_notes(archive: &mut ZipArchive<Cursor<&[u8]>>) -> bool {
     for i in 0..archive.len() {
         if let Ok(file) = archive.by_index(i) {
-            let name = file.name();
+            let name = file
+                .name()
+                .map(|n| n.into_owned())
+                .unwrap_or_else(|_| String::from_utf8_lossy(file.name_raw()).into_owned());
             if name.starts_with("ppt/notesSlides/notesSlide") && name.ends_with(".xml") {
                 return true;
             }
@@ -89,12 +92,15 @@ fn extract_slides(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<(String, us
             .by_index(i)
             .map_err(|e| Error::ParseError(format!("Failed to access archive entry: {}", e)))?;
 
-        let name = file.name();
+        let name = file
+            .name()
+            .map(|n| n.into_owned())
+            .unwrap_or_else(|_| String::from_utf8_lossy(file.name_raw()).into_owned());
 
         // Check if this is a slide file
         if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") && !name.contains("_rels")
         {
-            slide_names.push(name.to_string());
+            slide_names.push(name);
         }
     }
 
@@ -140,42 +146,37 @@ fn extract_notes_text(archive: &mut ZipArchive<Cursor<&[u8]>>, notes_path: &str)
         .map_err(|e| Error::ParseError(format!("Failed to read {}: {}", notes_path, e)))?;
 
     // Parse XML and extract text from <a:t> elements
-    let mut reader = Reader::from_str(&xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(&xml_content, true);
 
     let mut text = String::new();
-    let mut buf = Vec::new();
     let mut in_text_element = false;
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) | Ok(XmlEvent::Other(Event::Empty(ref e))) => {
                 let name = e.name();
-                if name.local_name().as_ref() == b"t" {
+                if name.local_name().as_ref() == "t" {
                     in_text_element = true;
                 }
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if in_text_element {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     text.push_str(&content);
                     text.push(' ');
                 }
             }
-            Ok(Event::End(ref e)) => {
+            Ok(XmlEvent::Other(Event::End(ref e))) => {
                 let name = e.name();
-                if name.local_name().as_ref() == b"t" {
+                if name.local_name().as_ref() == "t" {
                     in_text_element = false;
-                } else if name.local_name().as_ref() == b"p"
+                } else if name.local_name().as_ref() == "p"
                     && !text.is_empty()
                     && !text.ends_with('\n')
                 {
                     text.push('\n');
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => {
                 return Err(Error::ParseError(format!(
                     "Error parsing {}: {}",
@@ -184,7 +185,6 @@ fn extract_notes_text(archive: &mut ZipArchive<Cursor<&[u8]>>, notes_path: &str)
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(text.trim().to_string())
@@ -205,43 +205,38 @@ fn extract_slide_text(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_path: &str)
     check_xml_bomb(&xml_content)?;
 
     // Parse XML and extract text from <a:t> elements
-    let mut reader = Reader::from_str(&xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(&xml_content, true);
 
     let mut text = String::new();
-    let mut buf = Vec::new();
     let mut in_text_element = false;
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) | Ok(XmlEvent::Other(Event::Empty(ref e))) => {
                 let name = e.name();
                 // Check for <a:t> elements (text runs in DrawingML)
-                if name.local_name().as_ref() == b"t" {
+                if name.local_name().as_ref() == "t" {
                     in_text_element = true;
                 }
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if in_text_element {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     text.push_str(&content);
                     text.push(' ');
                 }
             }
-            Ok(Event::End(ref e)) => {
+            Ok(XmlEvent::Other(Event::End(ref e))) => {
                 let name = e.name();
-                if name.local_name().as_ref() == b"t" {
+                if name.local_name().as_ref() == "t" {
                     in_text_element = false;
-                } else if name.local_name().as_ref() == b"p" {
+                } else if name.local_name().as_ref() == "p" {
                     // End of paragraph, add newline
                     if !text.is_empty() && !text.ends_with('\n') {
                         text.push('\n');
                     }
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => {
                 return Err(Error::ParseError(format!(
                     "Error parsing {}: {}",
@@ -250,7 +245,6 @@ fn extract_slide_text(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_path: &str)
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(text.trim().to_string())
@@ -275,25 +269,20 @@ fn extract_metadata(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Metadata>
 
 /// Parse core properties XML
 fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<()> {
-    let mut reader = Reader::from_str(xml_content);
-    reader.trim_text(true);
+    let mut events = TextEvents::new(xml_content, true);
 
-    let mut buf = Vec::new();
     let mut current_element = String::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
+        match events.next() {
+            Ok(XmlEvent::Other(Event::Start(ref e))) => {
                 let name = e.name();
                 let local_name_bytes = name.local_name();
-                let local_name = String::from_utf8_lossy(local_name_bytes.as_ref());
+                let local_name = local_name_bytes.as_ref();
                 current_element = local_name.to_string();
             }
-            Ok(Event::Text(e)) => {
+            Ok(XmlEvent::Text(content)) => {
                 if !current_element.is_empty() {
-                    let content = e.unescape().map_err(|e| {
-                        Error::ParseError(format!("Failed to unescape text: {}", e))
-                    })?;
                     let text = content.trim().to_string();
 
                     if !text.is_empty() {
@@ -324,14 +313,13 @@ fn parse_core_properties(xml_content: &str, metadata: &mut Metadata) -> Result<(
                     }
                 }
             }
-            Ok(Event::End(_)) => {
+            Ok(XmlEvent::Other(Event::End(_))) => {
                 current_element.clear();
             }
-            Ok(Event::Eof) => break,
+            Ok(XmlEvent::Other(Event::Eof)) => break,
             Err(e) => return Err(Error::ParseError(format!("Error parsing core.xml: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(())

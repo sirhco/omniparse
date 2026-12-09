@@ -644,9 +644,9 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
             (&b"Keywords"[..], "keywords"),
         ] {
             if let Ok(obj) = info_dict.get(pdf_key)
-                && let Ok(s) = obj.as_string()
+                && let Ok(s) = lopdf::decode_text_string(obj)
             {
-                metadata.insert(out_key.to_string(), MetadataValue::Text(s.to_string()));
+                metadata.insert(out_key.to_string(), MetadataValue::Text(s));
             }
         }
     }
@@ -654,7 +654,7 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
     // Catalog-level fields: page_layout, page_mode, AcroForm, Names/EmbeddedFiles
     if let Some(catalog) = resolve_catalog(doc) {
         if let Ok(page_layout) = catalog.get(b"PageLayout")
-            && let Ok(s) = page_layout.as_name_str()
+            && let Ok(s) = page_layout.as_name().map(String::from_utf8_lossy)
         {
             metadata.insert(
                 "page_layout".to_string(),
@@ -662,7 +662,7 @@ fn extract_metadata(doc: &Document) -> Result<Metadata> {
             );
         }
         if let Ok(page_mode) = catalog.get(b"PageMode")
-            && let Ok(s) = page_mode.as_name_str()
+            && let Ok(s) = page_mode.as_name().map(String::from_utf8_lossy)
         {
             metadata.insert("page_mode".to_string(), MetadataValue::Text(s.to_string()));
         }
@@ -788,9 +788,9 @@ fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
                 .dict
                 .get(b"Subtype")
                 .ok()
-                .and_then(|v| v.as_name_str().ok())
-                .unwrap_or("");
-            if subtype != "Image" {
+                .and_then(|v| v.as_name().ok())
+                .unwrap_or(b"");
+            if subtype != b"Image" {
                 continue;
             }
 
@@ -800,7 +800,10 @@ fn collect_embedded_images(doc: &Document) -> Vec<(Vec<u8>, &'static str)> {
             // data that needs explicit reconstruction from ColorSpace +
             // BitsPerComponent — out of scope for Tier 1.
             let filters = stream.filters().unwrap_or_default();
-            let filter_name = filters.first().map(String::as_str).unwrap_or("");
+            let filter_name = filters
+                .first()
+                .and_then(|f| std::str::from_utf8(f).ok())
+                .unwrap_or("");
             match filter_name {
                 "DCTDecode" => {
                     out.push((stream.content.clone(), "image/jpeg"));

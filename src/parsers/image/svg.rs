@@ -5,8 +5,9 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
+use crate::parsers::xml_text::{TextEvents, XmlEvent};
+use quick_xml::XmlVersion;
 use quick_xml::events::Event;
-use quick_xml::reader::Reader;
 
 pub struct SvgParser;
 
@@ -22,8 +23,7 @@ impl Parser for SvgParser {
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
         let text = std::str::from_utf8(data)
             .map_err(|e| Error::ParseError(format!("SVG not UTF-8: {e}")))?;
-        let mut reader = Reader::from_str(text);
-        reader.trim_text(true);
+        let mut events = TextEvents::new(text, true);
 
         let mut metadata = Metadata::new();
         let mut content_text = String::new();
@@ -35,23 +35,22 @@ impl Parser for SvgParser {
         let mut current_title = String::new();
         let mut current_desc = String::new();
 
-        let mut buf = Vec::new();
         loop {
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Empty(e)) => {
-                    let name = e.name().as_ref().to_vec();
+            match events.next() {
+                Ok(XmlEvent::Other(Event::Empty(e))) => {
+                    let name = e.name().as_ref().as_bytes().to_vec();
                     let local = local_name(&name).to_vec();
                     bump_counter(&mut metadata, local.as_slice());
                 }
-                Ok(Event::Start(e)) => {
-                    let name = e.name().as_ref().to_vec();
+                Ok(XmlEvent::Other(Event::Start(e))) => {
+                    let name = e.name().as_ref().as_bytes().to_vec();
                     let local = local_name(&name).to_vec();
                     if !root_seen && local.as_slice() == b"svg" {
                         root_seen = true;
                         for attr in e.attributes().with_checks(false).flatten() {
-                            let k = attr.key.as_ref();
+                            let k = attr.key.as_ref().as_bytes();
                             let v = attr
-                                .decode_and_unescape_value(&reader)
+                                .normalized_value(XmlVersion::Implicit1_0)
                                 .map(|v| v.into_owned())
                                 .unwrap_or_default();
                             match local_name(k) {
@@ -80,8 +79,8 @@ impl Parser for SvgParser {
                         }
                     }
                 }
-                Ok(Event::End(e)) => {
-                    let name = e.name().as_ref().to_vec();
+                Ok(XmlEvent::Other(Event::End(e))) => {
+                    let name = e.name().as_ref().as_bytes().to_vec();
                     match local_name(&name) {
                         b"title" => {
                             in_title = false;
@@ -110,8 +109,7 @@ impl Parser for SvgParser {
                         _ => {}
                     }
                 }
-                Ok(Event::Text(t)) => {
-                    let s = t.unescape().unwrap_or_default().into_owned();
+                Ok(XmlEvent::Text(s)) => {
                     if in_title {
                         current_title.push_str(&s);
                     } else if in_desc {
@@ -121,13 +119,12 @@ impl Parser for SvgParser {
                         content_text.push(' ');
                     }
                 }
-                Ok(Event::Eof) => break,
+                Ok(XmlEvent::Other(Event::Eof)) => break,
                 Err(e) => {
                     return Err(Error::ParseError(format!("SVG parse error: {e}")));
                 }
                 _ => {}
             }
-            buf.clear();
         }
 
         if !root_seen {

@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::Write;
 use zip::CompressionMethod;
-use zip::write::{FileOptions, ZipWriter};
+use zip::write::{SimpleFileOptions, ZipWriter};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Creating Phase 3 test fixtures...");
@@ -18,10 +18,10 @@ fn create_sample_ods() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/sample.ods")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // mimetype (must be first and uncompressed)
-    let uncompressed = FileOptions::default().compression_method(CompressionMethod::Stored);
+    let uncompressed = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("mimetype", uncompressed)?;
     zip.write_all(b"application/vnd.oasis.opendocument.spreadsheet")?;
 
@@ -103,10 +103,10 @@ fn create_sample_odp() -> Result<(), Box<dyn std::error::Error>> {
 
     let file = File::create("test_data/document/sample.odp")?;
     let mut zip = ZipWriter::new(file);
-    let options = FileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
     // mimetype (must be first and uncompressed)
-    let uncompressed = FileOptions::default().compression_method(CompressionMethod::Stored);
+    let uncompressed = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("mimetype", uncompressed)?;
     zip.write_all(b"application/vnd.oasis.opendocument.presentation")?;
 
