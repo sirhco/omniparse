@@ -7,6 +7,9 @@ mod epub;
 mod odp;
 mod ods;
 mod odt;
+#[allow(dead_code)]
+// TEMPORARY: doc.rs and ppt.rs start using these helpers in Tasks 8-9; Task 9 removes this line
+mod ole;
 #[cfg(feature = "pdf")]
 mod pdf;
 mod ppt;
