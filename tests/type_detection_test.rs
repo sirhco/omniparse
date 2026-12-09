@@ -1,6 +1,9 @@
 //! Unit tests for type detection functionality
 
+use omniparse::core::Content;
 use omniparse::detection::{TypeDetector, DetectionMethod, Detector};
+use omniparse::extract_from_path;
+use std::io::Write;
 use std::path::Path;
 
 #[test]
@@ -43,14 +46,11 @@ fn test_magic_bytes_jpeg_detection() {
 fn test_magic_bytes_zip_detection() {
     let detector = TypeDetector::new();
     let zip_data = b"PK\x03\x04\x14\x00\x00\x00";
-    
+
     let result = detector.detect_from_bytes(zip_data);
-    
-    // ZIP signature is shared by multiple formats, first match wins
-    // The detector may return any ZIP-based format
-    assert!(result.mime_type.contains("zip") || 
-            result.mime_type.contains("openxmlformats") ||
-            result.mime_type.contains("oasis"));
+
+    // A ZIP signature with no recognisable document inside is a plain archive.
+    assert_eq!(result.mime_type, "application/zip");
     assert_eq!(result.detected_by, DetectionMethod::MagicBytes);
     assert!(result.confidence >= 0.9);
 }
@@ -423,4 +423,128 @@ fn test_detector_trait_with_filename() {
     
     assert_eq!(result.mime_type, "application/pdf");
     assert_eq!(result.detected_by, DetectionMethod::Extension);
+}
+
+const DOCX_MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/// Build an in-memory ZIP with the given entries.
+fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut w = zip::ZipWriter::new(&mut buf);
+        for (name, data) in entries {
+            w.start_file(*name, zip::write::FileOptions::default()).unwrap();
+            w.write_all(data).unwrap();
+        }
+        w.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[test]
+fn plain_zip_is_application_zip_by_bytes_path_and_filename() {
+    let data = zip_with(&[("a.txt", b"alpha"), ("b.txt", b"beta")]);
+    let detector = TypeDetector::new();
+    assert_eq!(detector.detect_from_bytes(&data).mime_type, "application/zip");
+    assert_eq!(detector.detect(&data, Some("archive.zip")).mime_type, "application/zip");
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("archive.zip");
+    std::fs::write(&path, &data).unwrap();
+    assert_eq!(detector.detect_from_path(&path).unwrap().mime_type, "application/zip");
+    let bare = dir.path().join("archive");
+    std::fs::write(&bare, &data).unwrap();
+    assert_eq!(detector.detect_from_path(&bare).unwrap().mime_type, "application/zip");
+}
+
+#[test]
+fn non_openxml_zip_named_docx_is_routed_by_extension() {
+    let data = zip_with(&[("notes.txt", b"not a document")]);
+    let detector = TypeDetector::new();
+
+    let r = detector.detect(&data, Some("report.docx"));
+    assert_eq!(r.mime_type, DOCX_MIME);
+    assert_eq!(r.detected_by, DetectionMethod::Extension);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("report.docx");
+    std::fs::write(&path, &data).unwrap();
+    let r = detector.detect_from_path(&path).unwrap();
+    assert_eq!(r.mime_type, DOCX_MIME);
+    assert_eq!(r.detected_by, DetectionMethod::Extension);
+
+    // No filename: nothing to go on but the content.
+    assert_eq!(detector.detect_from_bytes(&data).mime_type, "application/zip");
+}
+
+#[test]
+fn real_docx_fixture_still_detected_by_content() {
+    let r = TypeDetector::new()
+        .detect_from_path(Path::new("test_data/document/sample.docx"))
+        .unwrap();
+    assert_eq!(r.mime_type, DOCX_MIME);
+    assert_eq!(r.detected_by, DetectionMethod::MagicBytes);
+}
+
+/// Copy a ZIP-based fixture and append a stored 20 KB entry so the file is
+/// larger than the 8 KB sample `detect_from_path` reads.
+fn padded_copy(src: &str, dest: &Path) {
+    std::fs::copy(src, dest).unwrap();
+    let file = std::fs::OpenOptions::new().read(true).write(true).open(dest).unwrap();
+    let mut w = zip::ZipWriter::new_append(file).unwrap();
+    w.start_file(
+        "pad.bin",
+        zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Stored),
+    )
+    .unwrap();
+    w.write_all(&vec![0xA5u8; 20 * 1024]).unwrap();
+    w.finish().unwrap();
+    assert!(std::fs::metadata(dest).unwrap().len() > 8192);
+}
+
+#[test]
+fn large_zip_containers_detected_by_content() {
+    let cases = [
+        ("test_data/document/sample.docx", "docx", DOCX_MIME),
+        (
+            "test_data/document/sample.xlsx",
+            "xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        (
+            "test_data/document/sample.pptx",
+            "pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        ("test_data/document/sample.odt", "odt", "application/vnd.oasis.opendocument.text"),
+        ("test_data/document/sample.epub", "epub", "application/epub+zip"),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let detector = TypeDetector::new();
+    for (src, ext, mime) in cases {
+        for name in [format!("big.{ext}"), format!("big_{ext}_noext")] {
+            let path = dir.path().join(&name);
+            padded_copy(src, &path);
+            let r = detector.detect_from_path(&path).unwrap();
+            assert_eq!(r.mime_type, mime, "{name}");
+            assert_eq!(r.detected_by, DetectionMethod::MagicBytes, "{name}");
+            assert!((r.confidence - 0.95).abs() < f32::EPSILON, "{name}: {}", r.confidence);
+        }
+    }
+}
+
+#[test]
+fn large_xlsx_extracts_by_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("big.xlsx");
+    padded_copy("test_data/document/sample.xlsx", &path);
+    let r = extract_from_path(&path).expect("a 20 KB+ XLSX must extract");
+    assert_eq!(
+        r.mime_type,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    match &r.content {
+        Content::Text(t) => assert!(t.contains("Laptop,5,999.99"), "{t}"),
+        other => panic!("expected text, got {other:?}"),
+    }
 }

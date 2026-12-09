@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **ZIP archives and large ZIP-based documents were sent to the DOCX
+  parser.** A catch-all "DOCX" magic pattern matched every ZIP that the
+  container check didn't recognise, and path detection ran that check on
+  only the first 8 KB, which can't be opened as an archive once a file is
+  larger. So plain `.zip` archives, and every real XLSX, PPTX, ODT, ODS, ODP
+  or EPUB over 8 KB, failed with `Failed to find document.xml`. Path
+  detection now reads the archive directory from the whole file, the
+  catch-all patterns are gone (unknown ZIPs are `application/zip`), and a
+  ZIP that isn't a recognisable document but is named `.docx`/`.xlsx`/... is
+  routed by its extension so that parser reports the problem.
 - **Markdown files were extracted as plain text.** Path-based detection
   labelled any unrecognized UTF-8 file `text/plain` before the extension
   fallback could run, so `.md` never reached the Markdown parser. A

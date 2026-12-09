@@ -135,20 +135,10 @@ fn test_end_to_end_docx_extraction() {
 
 #[test]
 fn test_end_to_end_zip_extraction() {
-    let result = extract_from_path("test_data/archive/sample.zip");
-    
-    // ZIP extraction may succeed or fail depending on archive contents
-    match result {
-        Ok(res) => {
-            assert!(res.mime_type.contains("zip"));
-            // Verify archive metadata if extraction succeeded
-            assert!(res.metadata.get("file_count").is_some());
-        }
-        Err(_) => {
-            // ZIP parsing may fail if it's a DOCX or other ZIP-based format
-            // This is acceptable behavior
-        }
-    }
+    let res = extract_from_path("test_data/archive/sample.zip")
+        .expect("plain ZIP archives must extract");
+    assert_eq!(res.mime_type, "application/zip");
+    assert!(res.metadata.get("file_count").is_some());
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Magic byte patterns for file type detection
 
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Seek};
 use zip::ZipArchive;
 
 /// Magic byte pattern for file type detection
@@ -67,10 +67,18 @@ pub fn detect_openxml_type(data: &[u8]) -> Option<String> {
     if data.len() < 4 || &data[0..4] != b"PK\x03\x04" {
         return None;
     }
+    detect_zip_container_type(Cursor::new(data))
+}
 
-    // Try to open as ZIP archive
-    let cursor = Cursor::new(data);
-    let mut archive = ZipArchive::new(cursor).ok()?;
+/// Identify a ZIP-based document (OpenDocument, EPUB or OpenXML) from its
+/// archive directory.
+///
+/// Takes any seekable reader. `ZipArchive::new` seeks to the central
+/// directory at the end of the archive, so passing a `File` costs the size of
+/// the directory, not the file, and works for archives far larger than the
+/// 8 KB prefix `TypeDetector::detect_from_path` samples.
+pub fn detect_zip_container_type<R: Read + Seek>(reader: R) -> Option<String> {
+    let mut archive = ZipArchive::new(reader).ok()?;
 
     // First check for OpenDocument format (has mimetype file)
     if let Ok(mut mimetype_file) = archive.by_name("mimetype") {
@@ -201,10 +209,6 @@ pub fn get_magic_patterns() -> Vec<MagicPattern> {
     vec![
         // Document formats
         MagicPattern::new("application/pdf", 0, b"%PDF-".to_vec()),
-        MagicPattern::new("application/vnd.openxmlformats-officedocument.wordprocessingml.document", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // ZIP signature (DOCX is ZIP-based)
-        MagicPattern::new("application/vnd.oasis.opendocument.text", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // ZIP signature (ODT is ZIP-based)
         // Note: OLE2 signature (DOC, XLS, PPT) is handled by detect_ole2_type() function
         // to distinguish between different OLE2 formats
         MagicPattern::new("application/rtf", 0, b"{\\rtf".to_vec()),
@@ -275,15 +279,6 @@ pub fn get_magic_patterns() -> Vec<MagicPattern> {
         // Database formats
         MagicPattern::new("application/x-sqlite3", 0, b"SQLite format 3\0".to_vec()),
         
-        // Office formats (additional)
-        MagicPattern::new("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // XLSX
-        MagicPattern::new("application/vnd.openxmlformats-officedocument.presentationml.presentation", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // PPTX
-        MagicPattern::new("application/vnd.oasis.opendocument.spreadsheet", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // ODS
-        MagicPattern::new("application/vnd.oasis.opendocument.presentation", 0, 
-            vec![0x50, 0x4B, 0x03, 0x04]), // ODP
     ]
 }
 

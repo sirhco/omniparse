@@ -224,11 +224,22 @@ fn encrypted_and_corrupted_xlsx_fail_cleanly() {
         "test_data/document/corrupted.xlsx",
     ] {
         assert!(Path::new(path).exists(), "missing fixture {path}");
+        let err = extract_from_path(path)
+            .err()
+            .unwrap_or_else(|| panic!("{path} should fail to extract, not return content"));
+        // Must come from the XLSX parser, not the DOCX one.
         assert!(
-            extract_from_path(path).is_err(),
-            "{path} should fail to extract, not return content"
+            !err.to_string().contains("document.xml"),
+            "{path} was routed to the DOCX parser: {err}"
         );
     }
+}
+
+#[test]
+fn zip_fixture() {
+    let r = extract("test_data/archive/sample.zip");
+    assert_eq!(r.mime_type, "application/zip");
+    assert_eq!(meta_num(&r, "file_count"), 2);
 }
 
 // ---------------------------------------------------------------------------

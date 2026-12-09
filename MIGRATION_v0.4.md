@@ -55,6 +55,7 @@ changes, but tests that asserted an error may now fail.
 | PDF with a damaged trailer/xref | `Err(ParseError("Failed to load PDF: ..."))` | `Ok`, with `pdf_parse_strategy` = `repaired_xref` / `raw_scan`, `pdf_parse_partial = true`, `pdf_parse_error` = original error |
 | Any XML starting with `<?xml` | detected as `image/svg+xml` → `UnsupportedFormat` | `text/xml`, parsed |
 | `.epub` | detected as DOCX → `Failed to find document.xml` | `application/epub+zip`, parsed |
+| Plain `.zip` archive; XLSX/PPTX/ODT/ODS/ODP/EPUB over 8 KB | detected as DOCX → `Failed to find document.xml` | parsed by the archive / matching document parser |
 | MP3, SVG, WebP, Markdown | `UnsupportedFormat` | parsed |
 
 PDFs that cannot be recovered still fail, but the message has a suffix

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::fs::File;
 use std::io::Read;
 use crate::core::Result;
-use super::magic::{MagicPattern, get_magic_patterns, detect_openxml_type, detect_ole2_type};
+use super::magic::{MagicPattern, get_magic_patterns, detect_openxml_type, detect_ole2_type, detect_zip_container_type};
 use super::confidence::calculate_confidence;
 
 /// Detection method used to identify file type
@@ -148,7 +148,10 @@ impl TypeDetector {
         // Check for OpenXML formats first (XLSX, PPTX, DOCX, etc.)
         // This needs to be done before generic ZIP detection
         if buffer.len() >= 4 && &buffer[0..4] == b"PK\x03\x04" {
-            if let Some(mime_type) = detect_openxml_type(&buffer) {
+            // The archive directory sits at the end of the file, beyond the
+            // 8 KB sample for any container larger than that, so read it from
+            // the file itself.
+            if let Some(mime_type) = detect_zip_container_type(File::open(path)?) {
                 return Ok(DetectionResult {
                     mime_type,
                     confidence: 0.95,
@@ -171,6 +174,9 @@ impl TypeDetector {
         
         // Try magic bytes
         if let Some((mime_type, confidence)) = self.check_magic_bytes(&buffer) {
+            if let Some(refined) = self.refine_generic_zip(&mime_type, path) {
+                return Ok(refined);
+            }
             return Ok(DetectionResult {
                 mime_type,
                 confidence,
@@ -314,6 +320,35 @@ impl TypeDetector {
         css_indicators >= 2
     }
     
+    /// A ZIP that isn't recognisably OpenXML, OpenDocument or EPUB is
+    /// labelled `application/zip`. If its name says it is one of those
+    /// formats, trust the name, so the matching parser reports what is wrong
+    /// with the file (corrupt, encrypted, ...) instead of the archive parser
+    /// listing its entries.
+    fn refine_generic_zip(&self, content_mime: &str, path: &Path) -> Option<DetectionResult> {
+        const ZIP_DOCUMENT_TYPES: [&str; 7] = [
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.oasis.opendocument.text",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.presentation",
+            "application/epub+zip",
+        ];
+        if content_mime != "application/zip" {
+            return None;
+        }
+        let (mime_type, confidence) = self.detect_from_extension(path)?;
+        if !ZIP_DOCUMENT_TYPES.contains(&mime_type.as_str()) {
+            return None;
+        }
+        Some(DetectionResult {
+            mime_type,
+            confidence,
+            detected_by: DetectionMethod::Extension,
+        })
+    }
+
     /// Content analysis labels any UTF-8 text it can't classify as
     /// `text/plain`, which would stop the extension fallback from ever
     /// running. Let the extension refine that guess, but only to another
@@ -441,6 +476,11 @@ impl Detector for TypeDetector {
         
         // Try magic bytes
         if let Some((mime_type, confidence)) = self.check_magic_bytes(data) {
+            if let Some(refined) =
+                filename.and_then(|f| self.refine_generic_zip(&mime_type, Path::new(f)))
+            {
+                return refined;
+            }
             return DetectionResult {
                 mime_type,
                 confidence,
