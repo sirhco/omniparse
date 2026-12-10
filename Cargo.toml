@@ -15,6 +15,7 @@ exclude = [
     ".agent-memory/",
     ".orchestration/",
     "docs/orchestration/",
+    "fuzz/",
 ]
 
 [lib]
