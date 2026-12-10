@@ -152,6 +152,10 @@ pub struct Metadata {
 /// Metadata values can be of various types to accommodate different kinds
 /// of information. This enum provides type-safe representation of metadata.
 ///
+/// **Changing in 0.6:** the enum becomes `#[non_exhaustive]` (add a `_` arm
+/// to exhaustive `match`es), and [`MetadataValue::DateTime`] holds a
+/// `jiff::Timestamp` instead of a `chrono::DateTime<Utc>`.
+///
 /// # Examples
 ///
 /// ```
@@ -188,6 +192,10 @@ pub enum MetadataValue {
     /// Date and time
     ///
     /// A UTC timestamp, used for creation dates, modification dates, etc.
+    ///
+    /// **Changing in 0.6:** the payload becomes `jiff::Timestamp` instead of
+    /// `chrono::DateTime<Utc>`, because chrono is unmaintained
+    /// (RUSTSEC-2026-0543). JSON/YAML output keeps the same RFC 3339 text.
     DateTime(DateTime<Utc>),
 
     /// Boolean value
@@ -336,6 +344,9 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
+    ///
+    /// **Changing in 0.6:** returns `Option<jiff::Timestamp>` instead of
+    /// `Option<chrono::DateTime<Utc>>` (chrono is unmaintained).
     pub fn created(&self) -> Option<DateTime<Utc>> {
         match self.get("created") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),
@@ -359,6 +370,9 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
+    ///
+    /// **Changing in 0.6:** returns `Option<jiff::Timestamp>` instead of
+    /// `Option<chrono::DateTime<Utc>>` (chrono is unmaintained).
     pub fn modified(&self) -> Option<DateTime<Utc>> {
         match self.get("modified") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),

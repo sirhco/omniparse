@@ -623,7 +623,7 @@ pub fn try_shared_engine() -> std::result::Result<&'static OcrEngine, &'static O
 }
 
 /// Shared engine, panicking on a configuration error.
-#[deprecated(since = "0.4.2", note = "use try_shared_engine")]
+#[deprecated(since = "0.4.2", note = "use try_shared_engine; removed in 0.6")]
 pub fn shared_engine() -> &'static OcrEngine {
     try_shared_engine().unwrap_or_else(|e| panic!("{e}"))
 }
