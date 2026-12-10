@@ -4,7 +4,7 @@ use crate::core::{Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::parsers::image::exif::extract_exif_fields;
 use crate::parsers::image::maybe_ocr_content;
-use image::io::Reader as ImageReader;
+use image::ImageReader;
 use std::io::Cursor;
 
 pub struct WebpParser;

@@ -121,11 +121,7 @@ fn mser_pass(img: &GrayImage, cfg: &MserConfig, invert: bool) -> Vec<TextRegion>
             let v = if px[0] <= threshold { 255u8 } else { 0u8 };
             mask.put_pixel(x, y, Luma([v]));
         }
-        let labelled = imageproc::region_labelling::connected_components(
-            &mask,
-            imageproc::region_labelling::Connectivity::Eight,
-            Luma([0u8]),
-        );
+        let labelled = crate::ocr::components::label_components(&mask);
 
         // Per-label bounding boxes + "seed" pixel = first encountered.
         #[derive(Default)]

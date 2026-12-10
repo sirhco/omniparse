@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **OCR features no longer pull in vulnerable `nalgebra` 0.30**
+  (RUSTSEC-2026-0116, -0117). `imageproc` 0.23 → 0.27 also drops the
+  unmaintained `rusttype`, `conv`/`custom_derive` and `paste`, so their
+  `cargo-deny` exceptions are removed (#9).
+
+### Changed
+- **`image` 0.24 → 0.25 and `imageproc` 0.23 → 0.27.** The OCR API takes
+  `image` types (`OcrEngine::recognize(DynamicImage)`, the `GrayImage`
+  helpers in `ocr::preprocess`), so library callers of the `ocr`/`ocr-ml`
+  features must build those images with `image` 0.25. Extraction through
+  `extract_from_path`/`extract_from_bytes` and the CLI are unaffected.
+- `image` is built with every format 0.24 enabled by default except AVIF,
+  whose 0.25 encoder (`rav1e`) omniparse never used. `dirs` 5 → 6; the
+  unused direct `rten-imageproc` dependency is removed.
+
+### Fixed
+- **Some small JPEG and TIFF images that failed to decode now parse**
+  (`image` 0.25 decoders), e.g. the 1×1 `sample.jpg` and `sample.tiff`
+  fixtures.
+- **Classical OCR could panic on an image with no background pixels**
+  (e.g. 1×1): `imageproc` 0.27's component labelling overruns its table
+  then. omniparse pads such masks with a background border first.
+
 ## [0.4.5] - 2026-12-09
 
 ### Fixed

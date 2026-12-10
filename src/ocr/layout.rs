@@ -405,11 +405,7 @@ impl LayoutAnalyzer for ConnectedComponentAnalyzer {
             ink_mask.put_pixel(x, y, image::Luma([ink]));
         }
 
-        let labelled = imageproc::region_labelling::connected_components(
-            &ink_mask,
-            imageproc::region_labelling::Connectivity::Eight,
-            image::Luma([0u8]),
-        );
+        let labelled = crate::ocr::components::label_components(&ink_mask);
 
         // Walk labelled image, compute bounding box per label.
         let mut boxes: std::collections::HashMap<u32, Bbox> = std::collections::HashMap::new();

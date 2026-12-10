@@ -154,7 +154,7 @@ impl Preprocessor for ImageprocPreprocessor {
         gray = match &self.cfg.binarize {
             BinarizeMode::Otsu => {
                 let t = imageproc::contrast::otsu_level(&gray);
-                imageproc::contrast::threshold(&gray, t)
+                imageproc::contrast::threshold(&gray, t, imageproc::contrast::ThresholdType::Binary)
             }
             BinarizeMode::Sauvola { window, k, r } => sauvola(&gray, *window, *k, *r),
             BinarizeMode::AdaptiveMean { window, offset } => adaptive_mean(&gray, *window, *offset),
@@ -506,7 +506,8 @@ fn estimate_skew(gray: &GrayImage) -> Option<f32> {
 
     // Work on a binarized copy so Hough sees clean edges.
     let threshold = imageproc::contrast::otsu_level(gray);
-    let bin = imageproc::contrast::threshold(gray, threshold);
+    let bin =
+        imageproc::contrast::threshold(gray, threshold, imageproc::contrast::ThresholdType::Binary);
 
     // Invert so text pixels (which become background after threshold) stand out as edges.
     let edges = imageproc::edges::canny(&bin, 50.0, 100.0);
@@ -542,12 +543,12 @@ fn estimate_skew(gray: &GrayImage) -> Option<f32> {
 }
 
 fn rotate_gray(gray: &GrayImage, radians: f32) -> OcrResult<GrayImage> {
-    use imageproc::geometric_transformations::{Interpolation, rotate_about_center};
+    use imageproc::geometric_transformations::{Border, Interpolation, rotate_about_center};
     let white = Luma([255u8]);
     Ok(rotate_about_center(
         gray,
         radians,
         Interpolation::Bilinear,
-        white,
+        Border::Constant(white),
     ))
 }

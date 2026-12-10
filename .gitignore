@@ -288,3 +288,6 @@ examples/*.txt
 !README.md
 !LICENSE*
 !CHANGELOG.md
+
+# After the re-includes above, so Finder metadata in test_data/ stays ignored.
+**/.DS_Store

@@ -182,11 +182,7 @@ fn run_pass(img: &GrayImage, cfg: &SwtConfig, invert: bool) -> Vec<TextRegion> {
     }
 
     // Connected components on the mask.
-    let labelled = imageproc::region_labelling::connected_components(
-        &mask,
-        imageproc::region_labelling::Connectivity::Eight,
-        Luma([0u8]),
-    );
+    let labelled = crate::ocr::components::label_components(&mask);
 
     // Per-label stats.
     #[derive(Default)]

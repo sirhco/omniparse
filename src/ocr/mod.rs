@@ -32,6 +32,7 @@
 pub mod bigram;
 pub mod cache;
 pub mod color_seg;
+pub(crate) mod components;
 pub mod error;
 pub mod features;
 pub mod kdtree;
