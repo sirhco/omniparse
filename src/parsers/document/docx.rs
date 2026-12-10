@@ -3,6 +3,7 @@
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::parsers::xml_text::{TextEvents, XmlEvent};
+use crate::utils::security::check_zip_bomb;
 use quick_xml::events::Event;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -22,6 +23,7 @@ impl Parser for DocxParser {
         let cursor = Cursor::new(data);
         let mut archive = ZipArchive::new(cursor)
             .map_err(|e| Error::ParseError(format!("Failed to open DOCX archive: {}", e)))?;
+        check_zip_bomb(&mut archive)?;
 
         // Extract text content from document.xml
         let text = extract_text(&mut archive)?;
