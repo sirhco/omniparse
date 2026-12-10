@@ -1,11 +1,9 @@
 //! JPEG image parser
 
-use crate::core::{Error, ExtractionResult, Metadata, MetadataValue, Result};
+use crate::core::{ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::parsers::image::exif::extract_exif_fields;
 use crate::parsers::image::maybe_ocr_content;
-use image::ImageReader;
-use std::io::Cursor;
 
 /// Parser for JPEG images
 pub struct JpegParser;
@@ -16,24 +14,17 @@ impl Parser for JpegParser {
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
-        let img = ImageReader::new(Cursor::new(data))
-            .with_guessed_format()
-            .map_err(|e| Error::ParseError(format!("Failed to read JPEG: {}", e)))?
-            .decode()
-            .map_err(|e| Error::ParseError(format!("Failed to decode JPEG: {}", e)))?;
+        let img = super::read_header(data, "JPEG")?;
 
         let mut metadata = Metadata::new();
-        metadata.insert(
-            "width".to_string(),
-            MetadataValue::Number(img.width() as i64),
-        );
+        metadata.insert("width".to_string(), MetadataValue::Number(img.width as i64));
         metadata.insert(
             "height".to_string(),
-            MetadataValue::Number(img.height() as i64),
+            MetadataValue::Number(img.height as i64),
         );
         metadata.insert(
             "color_type".to_string(),
-            MetadataValue::Text(format!("{:?}", img.color())),
+            MetadataValue::Text(format!("{:?}", img.color)),
         );
 
         for (key, value) in extract_exif_fields(data) {

@@ -19,7 +19,34 @@ pub use webp::WebpParser;
 
 #[cfg(feature = "ocr")]
 use crate::core::MetadataValue;
-use crate::core::{Content, Metadata};
+use crate::core::{Content, Error, Metadata, Result};
+use image::{ColorType, ImageDecoder, ImageReader};
+use std::io::Cursor;
+
+/// What the image parsers report about the pixels, read from the header.
+pub(crate) struct ImageHeader {
+    pub width: u32,
+    pub height: u32,
+    pub color: ColorType,
+}
+
+/// Width, height and colour type from an image's header, without decoding
+/// its pixels: a few KB can claim a huge image (the `image` fuzz target found
+/// a 3.6 KB JPEG that decodes to ~476 MB). OCR decodes separately when on.
+/// `format` names the format in error messages.
+pub(crate) fn read_header(data: &[u8], format: &str) -> Result<ImageHeader> {
+    let decoder = ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
+        .map_err(|e| Error::ParseError(format!("Failed to read {format}: {e}")))?
+        .into_decoder()
+        .map_err(|e| Error::ParseError(format!("Failed to decode {format}: {e}")))?;
+    let (width, height) = decoder.dimensions();
+    Ok(ImageHeader {
+        width,
+        height,
+        color: decoder.color_type(),
+    })
+}
 
 /// Run OCR on raw image bytes when the `ocr` feature is enabled and the
 /// `OMNIPARSE_OCR=classical|ml` runtime gate is set. Populates structured metadata:
