@@ -245,6 +245,18 @@ fn doc_fixture() {
 }
 
 #[test]
+fn doc_table_fixture_keeps_rows_and_empty_cells() {
+    // Rows a|(empty)|c, d|e|(empty), g|h|i: one line per row, cells
+    // separated by tabs, empty cells kept so columns line up.
+    let r = extract("test_data/document/table.doc");
+    assert_eq!(meta_text(&r, "legacy_parse_strategy"), "structured");
+    assert_eq!(
+        text(&r),
+        "Before the table.\na\t\tc\nd\te\t\ng\th\ti\nAfter the table."
+    );
+}
+
+#[test]
 fn ppt_fixture() {
     let r = extract("test_data/document/sample.ppt");
     assert_eq!(r.mime_type, "application/vnd.ms-powerpoint");
