@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-10
+
 ### Changed
 - `extract_from_path`, `extract_from_bytes` and `extract_from_path_async` reuse one lazily built extractor instead of building the detector and every parser on each call. A small in-memory extraction drops from about 3.3 µs to 0.2 µs; results are unchanged.
 - `extract_from_path_async` runs detection and parsing on Tokio's blocking thread pool (`spawn_blocking`) instead of on the async worker thread, so a large or slow file no longer stalls other tasks on the runtime. It now reads the file through the same streaming path as `extract_from_path`, and its results are identical to it.
@@ -888,7 +890,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/sirhco/omniparse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/sirhco/omniparse/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sirhco/omniparse/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/sirhco/omniparse/compare/v0.5.2...v0.5.3
