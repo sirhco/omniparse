@@ -55,7 +55,7 @@ Extraction pipeline: **detect → dispatch → parse**. Single orchestrator (`co
 
 ### Async caveat
 
-`extract_from_path_async` in `lib.rs` reads the whole file into memory via tokio, then runs the sync parser. It's async I/O, not async parsing. Detection is run against the path (not bytes) — so the file must have an extension/magic the path-based detector recognizes.
+`extract_from_path_async` in `lib.rs` runs the sync `Extractor::extract_from_path` inside `tokio::task::spawn_blocking`, so detection, file reading and parsing happen on Tokio's blocking pool and don't stall the async worker. Parsing itself is still synchronous. Must be called inside a Tokio runtime; a parser panic is re-raised in the caller. `tests/async_nonblocking_test.rs` guards both the non-blocking behaviour and that results match the sync call.
 
 ### MIME dispatch
 
