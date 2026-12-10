@@ -395,8 +395,10 @@ pub fn is_mime_supported(mime_type: &str) -> bool {
 
 /// Extract text and metadata from a file asynchronously.
 ///
-/// This is the async version of `extract_from_path`, using Tokio for async file I/O.
-/// It provides the same functionality but allows for non-blocking operation in async contexts.
+/// This is the async version of `extract_from_path` and returns the same result.
+/// Detection and parsing run on Tokio's blocking thread pool
+/// (`tokio::task::spawn_blocking`), so a large or slow file does not stall other
+/// tasks on the runtime. It must be called from within a Tokio runtime.
 ///
 /// **Note:** This function is only available when the `async` feature is enabled.
 ///
@@ -430,29 +432,15 @@ pub fn is_mime_supported(mime_type: &str) -> bool {
 /// ```
 #[cfg(feature = "async")]
 pub async fn extract_from_path_async(path: impl AsRef<Path>) -> Result<ExtractionResult> {
-    use tokio::io::AsyncReadExt;
-
-    let path = path.as_ref();
-
-    // Read the file asynchronously
-    let mut file = tokio::fs::File::open(path).await?;
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer).await?;
-
-    // Use the synchronous extraction logic on the buffered data
-    // We also need to detect the type from the path
-    let extractor = shared_extractor();
-    let detection = extractor.detector.detect_from_path(path)?;
-
-    // Get the parser and parse the data
-    let parser = extractor
-        .registry
-        .get_parser(&detection.mime_type)
-        .ok_or_else(|| Error::UnsupportedFormat(detection.mime_type.clone()))?;
-
-    let mut result = parser.parse(&buffer, &detection.mime_type)?;
-    result.detection_confidence = detection.confidence;
-    result.mime_type = detection.mime_type;
-
-    Ok(result)
+    // Detection and parsing are CPU-bound and read the file synchronously, so
+    // they run on Tokio's blocking pool instead of stalling the async worker.
+    let path = path.as_ref().to_path_buf();
+    match tokio::task::spawn_blocking(move || shared_extractor().extract_from_path(&path)).await {
+        Ok(result) => result,
+        // Re-raise a parser panic in the caller, as `extract_from_path` would.
+        Err(join_error) if join_error.is_panic() => {
+            std::panic::resume_unwind(join_error.into_panic())
+        }
+        Err(join_error) => Err(Error::Io(std::io::Error::other(join_error))),
+    }
 }
