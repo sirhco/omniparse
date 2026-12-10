@@ -33,6 +33,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
+      # The prebuilt cargo-fuzz is a musl binary and would default to the
+      # musl target, where the address sanitizer can't run: the Fuzz step
+      # names the glibc target explicitly.
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
@@ -50,7 +53,7 @@ jobs:
       - name: Fuzz
         working-directory: fuzz
         run: >
-          cargo fuzz run -O ${{ matrix.target }} --
+          cargo fuzz run -O --target x86_64-unknown-linux-gnu ${{ matrix.target }} --
           -max_total_time=${{ inputs.seconds || '600' }}
           -rss_limit_mb=2048 -timeout=10 -max_len=1048576
           -print_final_stats=1
