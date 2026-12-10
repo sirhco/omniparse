@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any crashing input. See `fuzz/README.md`.
 
 ### Fixed
+- **A few KB of XLS could make the parser use over 1 GB.** calamine builds
+  each sheet's full grid, empty cells included, when it opens an XLS file,
+  and reading a sheet copies it. A 6.6 KB file with one cell at row 63,232,
+  column 253 grew to ~16 million cells. XLS workbooks over 10 million cells
+  (`parsers::document::MAX_XLS_CELLS`) now fail with a parse error
+  before anything is allocated. Found by the `xls` fuzz target.
 - **A few KB of image could make the parser allocate hundreds of MB.** The
   PNG, JPEG, TIFF and WebP parsers decoded every pixel just to report width,
   height and colour type; a 3.6 KB JPEG claiming 65065 x 2439 pixels peaked

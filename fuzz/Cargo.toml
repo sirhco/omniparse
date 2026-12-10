@@ -20,8 +20,22 @@ members = ["."]
 debug = 1
 
 [[bin]]
-name = "ole2"
-path = "fuzz_targets/ole2.rs"
+name = "doc"
+path = "fuzz_targets/doc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ppt"
+path = "fuzz_targets/ppt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xls"
+path = "fuzz_targets/xls.rs"
 test = false
 doc = false
 bench = false
