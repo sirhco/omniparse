@@ -16,7 +16,12 @@ seed() { # target, then fixture globs relative to test_data/
     done
 }
 
-seed ole2    document/*.doc document/*.ppt document/*.xls
+seed doc     document/*.doc
+# Not test_data/document/sample.ppt: 442 KB of its 462 KB is a thumbnail in
+# SummaryInformation, so mutations rarely reach the slide records. See
+# fuzz/README.md for how the small copy was made.
+mkdir -p "$corpus/ppt" && cp "$root"/fuzz/seeds/ppt/* "$corpus/ppt/"
+seed xls     document/*.xls
 seed ooxml   document/*.docx document/*.xlsx document/*.pptx
 seed odf     document/*.odt document/*.ods document/*.odp document/*.epub
 seed pdf     document/*.pdf ocr/*.pdf
