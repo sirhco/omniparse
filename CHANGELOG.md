@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-10
+
 ### Added
 - Email messages (`.eml`, `message/rfc822`). `EmlParser` reads the message with the `mailparse` crate (0BSD): subject, sender, To/Cc/Bcc, the `Date` header, the message ID, the first plain-text part (or the first HTML part as text) and the attachment list with decoded sizes. The content and metadata keys match the Outlook MSG parser. Detection recognises an email from its header block, so the `.eml` extension is not needed and an 8-bit body does not stop it; a leading mbox `From ` line is skipped. Before this, emails were detected as CSS or plain text. Files are limited to 100 MB.
 
@@ -907,7 +909,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/sirhco/omniparse/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/sirhco/omniparse/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/sirhco/omniparse/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/sirhco/omniparse/compare/v0.6.1...v0.6.2
