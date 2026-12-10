@@ -19,13 +19,14 @@ Add `jiff = "1"` to use the values. Common conversions:
 |---|---|
 | `dt.to_rfc3339()` (`…+00:00`) | `ts.strftime("%Y-%m-%dT%H:%M:%S%.f%:z").to_string()`, or `ts.to_string()` for `…Z` |
 | `dt.timestamp()` | `ts.as_second()` |
+| `dt.to_string()` (`2024-01-15 10:30:00 UTC`) | `ts.strftime("%Y-%m-%d %H:%M:%S UTC").to_string()`; `ts.to_string()` now gives `2024-01-15T10:30:00Z` |
 | `Utc.with_ymd_and_hms(2024, 1, 15, 10, 30, 0).unwrap()` | `"2024-01-15T10:30:00Z".parse::<jiff::Timestamp>().unwrap()` |
 
 If you need a `chrono` value during the move: `chrono::DateTime::from_timestamp(ts.as_second(), ts.subsec_nanosecond() as u32)`.
 
-Serialized results are compatible both ways: a date is still the RFC 3339 string `"2024-01-15T10:30:00Z"`, so JSON saved by 0.5 deserializes in 0.6.
+Serialized results are compatible both ways: a date is still the RFC 3339 string `"2024-01-15T10:30:00Z"`, so JSON saved by 0.5 deserializes in 0.6, with one exception (below).
 
-jiff stops at the year 9999. A date beyond it (only possible from corrupt input) is now left out of the metadata.
+jiff stops at the year 9999. A date beyond it (only possible from corrupt input) is now left out of the metadata. The same limit applies when reading JSON saved by 0.5: a date past 9999-12-30 (such as the placeholder `9999-12-31T23:59:59Z`) fails to deserialize, and because the date sits in the metadata map, the whole `ExtractionResult` fails, not just that field.
 
 Fractional seconds print with as few digits as needed (`.5`), where chrono's `to_rfc3339` printed 3, 6 or 9 (`.500`). omniparse's own dates are whole seconds, so its output is unaffected; this only matters for values you construct yourself.
 
