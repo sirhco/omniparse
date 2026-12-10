@@ -129,13 +129,13 @@ impl TiffParser {
         Ok(tags)
     }
 
-    /// Count the number of IFDs (pages) in the TIFF file
+    /// Count the number of IFDs (pages) in the TIFF file. Stops at an offset
+    /// already visited: a next-IFD offset that leads back into the chain would
+    /// otherwise loop forever.
     fn count_ifds(data: &[u8], mut ifd_offset: usize, is_little_endian: bool) -> usize {
-        let mut count = 0;
+        let mut visited = std::collections::HashSet::new();
 
-        while ifd_offset > 0 && ifd_offset + 2 <= data.len() {
-            count += 1;
-
+        while ifd_offset > 0 && ifd_offset + 2 <= data.len() && visited.insert(ifd_offset) {
             // Read number of entries
             let num_entries = if is_little_endian {
                 u16::from_le_bytes([data[ifd_offset], data[ifd_offset + 1]])
@@ -168,6 +168,40 @@ impl TiffParser {
             } as usize;
         }
 
-        count
+        visited.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Little-endian TIFF header followed by IFDs at the given offsets, each
+    /// with no entries and the given next-IFD offset.
+    fn tiff_with_ifds(ifds: &[(u32, u32)]) -> Vec<u8> {
+        let mut data = b"II*\0".to_vec();
+        data.extend_from_slice(&ifds[0].0.to_le_bytes());
+        for &(at, next) in ifds {
+            data.resize(at as usize, 0);
+            data.extend_from_slice(&0u16.to_le_bytes());
+            data.extend_from_slice(&next.to_le_bytes());
+        }
+        data
+    }
+
+    #[test]
+    fn counts_a_chain_of_ifds() {
+        let data = tiff_with_ifds(&[(8, 14), (14, 20), (20, 0)]);
+        assert_eq!(TiffParser::count_ifds(&data, 8, true), 3);
+    }
+
+    /// Found by the `image` fuzz target: an IFD whose next-IFD offset leads
+    /// back to an IFD already counted looped forever.
+    #[test]
+    fn stops_at_an_ifd_cycle() {
+        let pointing_at_itself = tiff_with_ifds(&[(8, 8)]);
+        assert_eq!(TiffParser::count_ifds(&pointing_at_itself, 8, true), 1);
+        let two_ifd_loop = tiff_with_ifds(&[(8, 14), (14, 8)]);
+        assert_eq!(TiffParser::count_ifds(&two_ifd_loop, 8, true), 2);
     }
 }

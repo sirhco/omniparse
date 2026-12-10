@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `extract_from_path`, `extract_from_bytes` and `extract_from_path_async` reuse one lazily built extractor instead of building the detector and every parser on each call. A small in-memory extraction drops from about 3.3 µs to 0.2 µs; results are unchanged.
 
+### Fixed
+- TIFF: a next-IFD offset that leads back into the IFD chain (found by the `image` fuzz target, a 134-byte file whose IFD points to itself) made page counting loop forever. Counting now stops at an IFD it has already seen.
+
 ## [0.6.1] - 2026-12-09
 
 ### Added
