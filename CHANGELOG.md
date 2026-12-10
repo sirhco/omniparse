@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+Breaking only for library callers of the OCR API and for anyone still using
+`OMNIPARSE_OCR_ML`; see [MIGRATION_v0.5.md](MIGRATION_v0.5.md).
+
+### Removed
+- **`OMNIPARSE_OCR_ML=1`** (deprecated in 0.3) no longer selects the ML
+  backend. Setting it prints a one-shot notice; use `OMNIPARSE_OCR=ml`.
+
 ### Security
 - **OCR features no longer pull in vulnerable `nalgebra` 0.30**
   (RUSTSEC-2026-0116, -0117). `imageproc` 0.23 → 0.27 also drops the

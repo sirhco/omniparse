@@ -538,8 +538,8 @@ fn draw_region_overlay(gray: &image::GrayImage, regions: &[layout::TextRegion]) 
 /// - `classical` / `on` / `1` / `true` → [`OcrMode::Classical`]
 /// - `ml` / `ocr-ml` → [`OcrMode::Ml`]
 ///
-/// Legacy `OMNIPARSE_OCR_ML=1` is still honored (and upgrades a Classical
-/// selection to Ml) but emits a one-shot deprecation warning to stderr.
+/// The legacy `OMNIPARSE_OCR_ML=1` switch was removed in 0.5: it no longer
+/// selects ML, and setting it prints a one-shot notice to stderr.
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 pub enum OcrMode {
     Off,
@@ -552,8 +552,8 @@ fn warn_legacy_ml_once() {
     static WARNED: OnceLock<()> = OnceLock::new();
     WARNED.get_or_init(|| {
         eprintln!(
-            "omniparse: OMNIPARSE_OCR_ML is deprecated; use OMNIPARSE_OCR=ml instead. \
-             Legacy behavior will be removed in 0.5."
+            "omniparse: OMNIPARSE_OCR_ML is no longer supported (removed in 0.5) \
+             and is ignored; set OMNIPARSE_OCR=ml to use the ML backend."
         );
     });
 }
@@ -562,20 +562,13 @@ fn warn_legacy_ml_once() {
 /// accepted values.
 pub fn ocr_mode() -> OcrMode {
     let raw = std::env::var("OMNIPARSE_OCR").unwrap_or_default();
-    let legacy_ml = std::env::var("OMNIPARSE_OCR_ML")
-        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
-    let mode = match raw.to_ascii_lowercase().as_str() {
+    if std::env::var_os("OMNIPARSE_OCR_ML").is_some() {
+        warn_legacy_ml_once();
+    }
+    match raw.to_ascii_lowercase().as_str() {
         "" | "0" | "off" | "false" => OcrMode::Off,
         "ml" | "ocr-ml" => OcrMode::Ml,
-        "classical" | "1" | "true" | "on" => {
-            if legacy_ml {
-                warn_legacy_ml_once();
-                OcrMode::Ml
-            } else {
-                OcrMode::Classical
-            }
-        }
+        "classical" | "1" | "true" | "on" => OcrMode::Classical,
         other => {
             eprintln!(
                 "omniparse: unknown OMNIPARSE_OCR={:?}; treating as off",
@@ -583,12 +576,7 @@ pub fn ocr_mode() -> OcrMode {
             );
             OcrMode::Off
         }
-    };
-    if mode == OcrMode::Off && legacy_ml {
-        warn_legacy_ml_once();
-        return OcrMode::Ml;
     }
-    mode
 }
 
 /// Runtime gate checked by image parsers. `true` for either backend; `false`

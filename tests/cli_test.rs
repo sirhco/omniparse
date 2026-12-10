@@ -726,3 +726,27 @@ fn test_cli_minimal_csv_file() {
     // Just verify it doesn't panic
     let _ = cmd.arg("test_data/text/minimal.csv").assert();
 }
+
+/// 0.5 removed the legacy `OMNIPARSE_OCR_ML=1` switch: it no longer turns ML
+/// OCR on, and setting it prints a notice pointing at `OMNIPARSE_OCR=ml`.
+#[cfg(feature = "ocr")]
+#[test]
+fn test_cli_legacy_ocr_ml_env_is_ignored_with_notice() {
+    let mut cmd = Command::cargo_bin("omniparse").unwrap();
+    let out = cmd
+        .env_remove("OMNIPARSE_OCR")
+        .env("OMNIPARSE_OCR_ML", "1")
+        .args(["--format", "json", "test_data/ocr/hello_world.png"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("OMNIPARSE_OCR_ML is no longer supported"),
+        "stderr: {stderr}"
+    );
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        json["metadata"]["fields"].get("ocr_applied").is_none(),
+        "{json}"
+    );
+}

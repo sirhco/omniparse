@@ -75,4 +75,4 @@ Performance tests in `tests/performance_test.rs` — targets documented in `PERF
 
 ## Docs index
 
-`README.md`, `SUPPORTED_FORMATS.md`, `CHANGELOG.md`, `MIGRATION_v0.3.0.md`, `MIGRATION_v0.4.md`, `RELEASE_NOTES_v0.2.0.md`, `PERFORMANCE_BENCHMARK_REPORT.md`, `PERFORMANCE_DOCUMENTATION_INDEX.md`, `examples/README.md`, `examples/WEB_SERVICE_GUIDE.md`.
+`README.md`, `SUPPORTED_FORMATS.md`, `CHANGELOG.md`, `MIGRATION_v0.3.0.md`, `MIGRATION_v0.4.md`, `MIGRATION_v0.5.md`, `RELEASE_NOTES_v0.2.0.md`, `PERFORMANCE_BENCHMARK_REPORT.md`, `PERFORMANCE_DOCUMENTATION_INDEX.md`, `examples/README.md`, `examples/WEB_SERVICE_GUIDE.md`.
