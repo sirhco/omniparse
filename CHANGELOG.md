@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
 ### Fixed
 - **A 1.5 KB XLSX could make the parser use hundreds of MB, up to ~3 GB.**
   Reading a sheet makes calamine build its full grid, empty cells
