@@ -5,13 +5,15 @@
 //!   parser decode ~476 MB of pixels it then threw away.
 //! - `xls`: a 6.6 KB XLS with one cell at row 63232, column 253 made calamine
 //!   build a ~16 million cell grid (~514 MB), which the parser then copied.
+//! - XLSX, by the same mechanism: a 1.5 KB file with cells at A1 and XFD1000
+//!   asks calamine for a ~16 million cell grid when a sheet is read.
 //!
 //! A counting allocator measures each parse's peak heap use. (Own test
 //! binary: the global allocator applies to everything in it.)
 
 use omniparse::MetadataValue;
 use omniparse::parsers::Parser;
-use omniparse::parsers::document::XlsParser;
+use omniparse::parsers::document::{XlsParser, XlsxParser};
 use omniparse::parsers::image::{JpegParser, PngParser, TiffParser};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Mutex;
@@ -120,5 +122,29 @@ fn sample_xls_parses_within_memory_limit() {
         result.metadata.get("sheet_count"),
         Some(&MetadataValue::Number(2))
     );
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+#[test]
+fn xlsx_with_huge_cell_range_is_rejected_before_allocating() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/huge_range.xlsx").unwrap();
+    let (result, peak) = peak_during(|| XlsxParser.parse(&data, XLSX_MIME));
+    let Err(err) = result else {
+        panic!("a ~16 million cell workbook should be refused, but parsed");
+    };
+    assert!(err.to_string().contains("cell limit"), "{err}");
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+#[test]
+fn sample_xlsx_parses_within_memory_limit() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/sample.xlsx").unwrap();
+    let (result, peak) = peak_during(|| XlsxParser.parse(&data, XLSX_MIME));
+    let result = result.unwrap();
+    assert!(result.metadata.get("sheet_count").is_some());
     assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
 }

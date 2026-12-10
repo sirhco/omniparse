@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A 1.5 KB XLSX could make the parser use hundreds of MB, up to ~3 GB.**
+  Reading a sheet makes calamine build its full grid, empty cells
+  included, so cells at A1 and XFD1000 ask for ~16 million cells
+  (calamine's own cap is 100 million). XLSX workbooks over 10 million
+  cells (`parsers::document::MAX_XLSX_CELLS`) now fail with a parse error
+  before any grid is built. Each sheet is now read once instead of twice,
+  so the size check costs no time overall.
+
 ## [0.5.1] - 2026-12-09
 
 ### Added
