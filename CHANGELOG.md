@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- gzip (`.gz`, `.tgz`, `.tar.gz`; `application/gzip`, `application/x-gzip`). `GzipParser` decompresses the file and hands the contents to the parser for their own type, so a `.tar.gz` lists its files and a `.csv.gz` extracts its CSV. The contents' type is detected from their bytes, with the file name stored in the gzip header deciding when the bytes only say plain text or unknown binary. The result adds `compression`, `inner_mime_type`, `original_filename`, `compressed_size` and `uncompressed_size` metadata. A file that would decompress to more than 256 MiB or 50 times its size, whichever is larger, is refused before it is decompressed; gzip inside gzip is not unpacked.
+
 ## [0.6.2] - 2026-12-10
 
 ### Changed

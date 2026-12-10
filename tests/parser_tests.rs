@@ -732,3 +732,44 @@ fn test_tar_mtime_past_i64_is_unknown_not_negative() {
         )]
     );
 }
+
+fn gzip(data: &[u8]) -> Vec<u8> {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(data).unwrap();
+    encoder.finish().unwrap()
+}
+
+#[test]
+fn test_gzip_parser_extracts_the_inner_text() {
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("application/x-gzip").unwrap();
+    let result = parser
+        .parse(
+            &gzip(b"hello from inside a gzip file\n"),
+            "application/x-gzip",
+        )
+        .unwrap();
+    assert_eq!(result.mime_type, "application/x-gzip");
+    match &result.content {
+        Content::Text(t) => assert_eq!(t.trim(), "hello from inside a gzip file"),
+        other => panic!("expected text, got {other:?}"),
+    }
+    assert_eq!(
+        result.metadata.get("uncompressed_size"),
+        Some(&MetadataValue::Number(30))
+    );
+}
+
+#[test]
+fn test_gzip_parser_rejects_corrupt_and_nested_gzip() {
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("application/gzip").unwrap();
+    assert!(parser.parse(b"not gzip", "application/gzip").is_err());
+    let truncated = &gzip(b"some text that will be cut off")[..15];
+    assert!(parser.parse(truncated, "application/gzip").is_err());
+    let nested = gzip(&gzip(b"inner"));
+    let err = parser.parse(&nested, "application/gzip").unwrap_err();
+    assert!(err.to_string().contains("gzip inside gzip"), "{err}");
+}

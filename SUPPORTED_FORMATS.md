@@ -19,6 +19,7 @@ This document provides a comprehensive list of all file formats supported by Omn
 | TIFF | `.tif`, `.tiff` | `image/tiff`, `image/tif` | ✅ Supported |
 | ZIP | `.zip` | `application/zip`, `application/x-zip-compressed` | ✅ Supported |
 | TAR | `.tar` | `application/x-tar`, `application/tar` | ✅ Supported |
+| gzip | `.gz`, `.tgz`, `.tar.gz` | `application/gzip`, `application/x-gzip` | ✅ Supported |
 | HTML | `.html`, `.htm` | `text/html` | ✅ Supported |
 | CSS | `.css` | `text/css` | ✅ Supported |
 | RTF | `.rtf` | `application/rtf` | ✅ Supported |
@@ -476,7 +477,7 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 - **MIME Types**: 
   - `application/x-tar`
   - `application/tar` (alternative)
-- **Extensions**: `.tar`, `.tar.gz`, `.tgz`
+- **Extensions**: `.tar` (for `.tar.gz` and `.tgz`, see gzip)
 - **Features**:
   - File listing with details
   - Size calculation
@@ -486,6 +487,23 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - `total_size`: Total size in bytes
   - `files`: List of files with size and modification time
 - **Content**: Text listing of archive contents
+
+### gzip
+- **MIME Types**:
+  - `application/gzip`
+  - `application/x-gzip` (alternative)
+- **Extensions**: `.gz`, `.tgz`, `.tar.gz`
+- **Features**:
+  - Decompresses, then parses the contents with the parser for their own type: a `.tar.gz` lists its files like a TAR, a `.csv.gz` extracts its CSV
+  - The contents' type comes from their bytes; when that only says plain text or unknown binary, the file name stored in the gzip header (`sample.csv`) decides
+  - Refuses files that decompress to more than 256 MiB or 50 times their own size, whichever is larger, before decompressing them
+  - gzip inside gzip is not unpacked
+- **Metadata Extracted**: everything the inner parser extracts, plus
+  - `compression`: `gzip`
+  - `inner_mime_type`: Type of the decompressed contents
+  - `original_filename`: File name from the gzip header, when present
+  - `compressed_size`, `uncompressed_size`: Sizes in bytes
+- **Content**: The inner parser's content. The result's `mime_type` is the gzip type; the contents' type is in `inner_mime_type`.
 
 ---
 
@@ -616,7 +634,7 @@ See the [Contributing Guide](CONTRIBUTING.md) for detailed instructions.
 DOCX files are ZIP archives internally. Omniparse correctly identifies them as DOCX rather than ZIP based on their internal structure.
 
 ### TAR Compression
-TAR files can be compressed with GZIP (.tar.gz, .tgz) or BZIP2 (.tar.bz2). Currently, only uncompressed TAR files are fully supported. Compressed TAR files may require decompression first.
+gzip-compressed TAR files (`.tar.gz`, `.tgz`) are supported through the gzip parser. BZIP2 (`.tar.bz2`) and XZ (`.tar.xz`) are not; decompress them first.
 
 ### XML-based Formats
 Many modern document formats (DOCX, ODT, SVG) are XML-based. Omniparse handles these with format-specific parsers rather than the generic XML parser.
