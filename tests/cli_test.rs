@@ -782,3 +782,15 @@ fn test_cli_yaml_output_is_stable() {
     want.sort();
     assert_eq!(got, want);
 }
+
+#[test]
+fn test_cli_tar_file_list_dates_keep_offset_format() {
+    Command::cargo_bin("omniparse")
+        .unwrap()
+        .args(["--format", "json", "test_data/archive/sample.tar"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "file1.txt (size: 21, modified: 2025-11-17T04:06:01+00:00)",
+        ));
+}

@@ -28,7 +28,6 @@
 //! # Ok::<(), omniparse::Error>(())
 //! ```
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -152,20 +151,17 @@ pub struct Metadata {
 /// Metadata values can be of various types to accommodate different kinds
 /// of information. This enum provides type-safe representation of metadata.
 ///
-/// **Changing in 0.6:** the enum becomes `#[non_exhaustive]` (add a `_` arm
-/// to exhaustive `match`es), and [`MetadataValue::DateTime`] holds a
-/// `jiff::Timestamp` instead of a `chrono::DateTime<Utc>`.
+/// New variants may be added in minor releases, so a `match` on it needs a `_` arm.
 ///
 /// # Examples
 ///
 /// ```
 /// use omniparse::MetadataValue;
-/// use chrono::Utc;
 ///
 /// let text_value = MetadataValue::Text("Example".to_string());
 /// let number_value = MetadataValue::Number(42);
 /// let float_value = MetadataValue::Float(3.14);
-/// let date_value = MetadataValue::DateTime(Utc::now());
+/// let date_value = MetadataValue::DateTime(jiff::Timestamp::now());
 /// let bool_value = MetadataValue::Boolean(true);
 /// let list_value = MetadataValue::List(vec![
 ///     MetadataValue::Text("item1".to_string()),
@@ -173,6 +169,7 @@ pub struct Metadata {
 /// ]);
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[non_exhaustive]
 pub enum MetadataValue {
     /// Text value
     ///
@@ -192,11 +189,7 @@ pub enum MetadataValue {
     /// Date and time
     ///
     /// A UTC timestamp, used for creation dates, modification dates, etc.
-    ///
-    /// **Changing in 0.6:** the payload becomes `jiff::Timestamp` instead of
-    /// `chrono::DateTime<Utc>`, because chrono is unmaintained
-    /// (RUSTSEC-2026-0543). JSON/YAML output keeps the same RFC 3339 text.
-    DateTime(DateTime<Utc>),
+    DateTime(jiff::Timestamp),
 
     /// Boolean value
     ///
@@ -344,10 +337,7 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
-    ///
-    /// **Changing in 0.6:** returns `Option<jiff::Timestamp>` instead of
-    /// `Option<chrono::DateTime<Utc>>` (chrono is unmaintained).
-    pub fn created(&self) -> Option<DateTime<Utc>> {
+    pub fn created(&self) -> Option<jiff::Timestamp> {
         match self.get("created") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),
             _ => None,
@@ -370,10 +360,7 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
-    ///
-    /// **Changing in 0.6:** returns `Option<jiff::Timestamp>` instead of
-    /// `Option<chrono::DateTime<Utc>>` (chrono is unmaintained).
-    pub fn modified(&self) -> Option<DateTime<Utc>> {
+    pub fn modified(&self) -> Option<jiff::Timestamp> {
         match self.get("modified") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),
             _ => None,

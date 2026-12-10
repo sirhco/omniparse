@@ -2,7 +2,6 @@
 //!
 //! Tests error types, metadata operations, and extraction result construction.
 
-use chrono::{TimeZone, Utc};
 use omniparse::core::{Content, Error, ExtractionResult, Metadata, MetadataValue};
 use std::io;
 
@@ -198,7 +197,7 @@ mod metadata_tests {
         assert!(metadata.created().is_none());
 
         // Add created date
-        let date = Utc.with_ymd_and_hms(2024, 1, 15, 10, 30, 0).unwrap();
+        let date: jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
         metadata.insert("created".to_string(), MetadataValue::DateTime(date));
         assert_eq!(metadata.created(), Some(date));
 
@@ -218,7 +217,7 @@ mod metadata_tests {
         assert!(metadata.modified().is_none());
 
         // Add modified date
-        let date = Utc.with_ymd_and_hms(2024, 2, 20, 14, 45, 30).unwrap();
+        let date: jiff::Timestamp = "2024-02-20T14:45:30Z".parse().unwrap();
         metadata.insert("modified".to_string(), MetadataValue::DateTime(date));
         assert_eq!(metadata.modified(), Some(date));
 
@@ -279,7 +278,7 @@ mod metadata_value_tests {
 
     #[test]
     fn test_metadata_value_datetime() {
-        let date = Utc.with_ymd_and_hms(2024, 1, 1, 0, 0, 0).unwrap();
+        let date: jiff::Timestamp = "2024-01-01T00:00:00Z".parse().unwrap();
         let value = MetadataValue::DateTime(date);
         assert!(matches!(value, MetadataValue::DateTime(_)));
     }
@@ -422,8 +421,8 @@ mod extraction_result_tests {
             MetadataValue::Text("Alice".to_string()),
         );
 
-        let created = Utc.with_ymd_and_hms(2024, 1, 1, 12, 0, 0).unwrap();
-        let modified = Utc.with_ymd_and_hms(2024, 2, 1, 15, 30, 0).unwrap();
+        let created: jiff::Timestamp = "2024-01-01T12:00:00Z".parse().unwrap();
+        let modified: jiff::Timestamp = "2024-02-01T15:30:00Z".parse().unwrap();
 
         metadata.insert("created".to_string(), MetadataValue::DateTime(created));
         metadata.insert("modified".to_string(), MetadataValue::DateTime(modified));
@@ -467,4 +466,12 @@ mod extraction_result_tests {
         assert!(result_high.detection_confidence >= 0.0);
         assert!(result_high.detection_confidence <= 1.0);
     }
+}
+
+#[test]
+fn test_datetime_json_from_0_5_still_deserializes() {
+    let value: MetadataValue =
+        serde_json::from_str(r#"{"DateTime":"2024-01-15T10:30:00Z"}"#).unwrap();
+    let want: jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
+    assert_eq!(value, MetadataValue::DateTime(want));
 }

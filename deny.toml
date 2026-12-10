@@ -79,9 +79,6 @@ ignore = [
     "RUSTSEC-2026-0192",
 
     # --- Unmaintained, no maintained drop-in yet. Not vulnerabilities. ---
-    # chrono: its `DateTime` is in omniparse's public API, so replacing it is
-    # a breaking change for a later major release.
-    "RUSTSEC-2026-0543",
 ]
 
 [sources]

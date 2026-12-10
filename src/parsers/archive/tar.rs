@@ -3,7 +3,6 @@
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::utils::security::is_safe_archive_path;
-use chrono::{DateTime, TimeZone, Utc};
 use std::io::Cursor;
 use tar::Archive;
 
@@ -40,7 +39,7 @@ impl TarParser {
                 .mtime()
                 .map_err(|e| Error::ParseError(format!("Invalid mtime in TAR: {}", e)))?;
 
-            let modified = Utc.timestamp_opt(mtime as i64, 0).single();
+            let modified = jiff::Timestamp::from_second(mtime as i64).ok();
 
             files.push(FileInfo {
                 path,
@@ -56,7 +55,7 @@ impl TarParser {
 struct FileInfo {
     path: String,
     size: u64,
-    modified: Option<DateTime<Utc>>,
+    modified: Option<jiff::Timestamp>,
 }
 
 impl Parser for TarParser {
@@ -109,7 +108,7 @@ impl Parser for TarParser {
                     f.path,
                     f.size,
                     f.modified
-                        .map(|dt| dt.to_rfc3339())
+                        .map(|dt| dt.strftime("%Y-%m-%dT%H:%M:%S%.f%:z").to_string())
                         .unwrap_or_else(|| "unknown".to_string())
                 ))
             })
