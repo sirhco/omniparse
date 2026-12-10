@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-10
+
 ### Added
 - Outlook messages (`.msg`, `application/vnd.ms-outlook`). `MsgParser` reads the message's MAPI properties from its OLE2 container: subject, sender, To/Cc/Bcc recipients with their SMTP addresses, sent and received dates, the plain-text body (or the HTML body as text when there is no plain-text one) and the attachment list with sizes. The content is a `From:`/`To:`/`Date:`/`Subject:` header block followed by the body and the attachments. 8-bit strings are decoded in the message's code page. Detection recognises a message from its container entries, without needing the `.msg` extension. Files are limited to 100 MB, and at most 1000 recipients and 1000 attachments are read.
 - `encoding_rs` and `codepage` are now direct dependencies; both were already built as dependencies of `calamine`.
@@ -902,7 +904,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/sirhco/omniparse/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/sirhco/omniparse/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/sirhco/omniparse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/sirhco/omniparse/compare/v0.6.0...v0.6.1
