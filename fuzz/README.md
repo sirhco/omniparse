@@ -47,6 +47,14 @@ streams copied as-is and `SummaryInformation` taken from
 `test_data/document/sample.doc` (any OLE2 summary stream has the same
 format). It parses to the same slides and runs about 11 times faster.
 
+## Contained panics (`xls`)
+
+`XlsParser` runs calamine inside `catch_unwind` and reports its panics as
+`CorruptedFile`, since calamine 0.40 panics on some malformed files (a
+truncated SST record, for one). libFuzzer aborts on any panic before that
+`catch_unwind` acts, so the `xls` target swaps in a quiet panic hook and
+aborts, printing the message, only when a panic escapes the parser.
+
 ## When a target finds something
 
 The input is saved under `fuzz/artifacts/<target>/`. Reproduce it with

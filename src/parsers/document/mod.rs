@@ -26,5 +26,5 @@ pub use odt::OdtParser;
 pub use pdf::PdfParser;
 pub use ppt::PptParser;
 pub use pptx::PptxParser;
-pub use xls::XlsParser;
+pub use xls::{MAX_XLS_CELLS, XlsParser};
 pub use xlsx::XlsxParser;

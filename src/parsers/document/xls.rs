@@ -3,16 +3,24 @@
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::utils::security::{FileSizeLimits, validate_file_size};
-use calamine::{Data, Reader, open_workbook_auto_from_rs};
+use calamine::{Data, Reader, Sheets, Xls, XlsError, XlsOptions, open_workbook_auto_from_rs};
 use std::io::Cursor;
 use std::panic;
+
+/// Most cells an XLS workbook may hold, counting the empty cells inside each
+/// sheet's used range. calamine builds every sheet's full grid (~32 bytes a
+/// cell) when the file is opened, and reading a sheet copies it, so one cell
+/// far from the others can make a few KB of file cost hundreds of MB. A full
+/// BIFF8 sheet is 65,536 x 256 (~16.8 million) cells; 10 million leaves room
+/// for large real workbooks while keeping a crafted one under ~1 GB.
+pub const MAX_XLS_CELLS: usize = 10_000_000;
 
 /// Parser for Microsoft Excel XLS files (legacy binary format)
 pub struct XlsParser;
 
 impl XlsParser {
     /// Extract all sheets from the workbook and format as text
-    fn extract_sheets(workbook: &mut calamine::Sheets<Cursor<Vec<u8>>>) -> Result<String> {
+    fn extract_sheets(workbook: &mut Sheets<Cursor<&[u8]>>) -> Result<String> {
         let mut content = String::new();
         let sheet_names = workbook.sheet_names().to_vec();
 
@@ -49,7 +57,7 @@ impl XlsParser {
     }
 
     /// Extract metadata from the workbook
-    fn extract_metadata(workbook: &mut calamine::Sheets<Cursor<Vec<u8>>>) -> Metadata {
+    fn extract_metadata(workbook: &mut Sheets<Cursor<&[u8]>>) -> Metadata {
         let mut metadata = Metadata::new();
         let sheet_names = workbook.sheet_names().to_vec();
 
@@ -119,28 +127,35 @@ impl Parser for XlsParser {
             ));
         }
 
-        // Create a cursor from the data
-        let cursor = Cursor::new(data.to_vec());
-
-        // Try to open the workbook - wrap in catch_unwind to handle panics from calamine
+        // Open as XLS with a cell limit, checked before calamine allocates the
+        // grids. If it isn't readable as XLS, fall back to calamine's format
+        // sniffing (an XLSX or ODS saved with an .xls name); those readers
+        // build sheets lazily, so the limit has done its job by then.
+        // catch_unwind: calamine has panicked on malformed input before.
         let workbook_result = panic::catch_unwind(panic::AssertUnwindSafe(|| {
-            open_workbook_auto_from_rs(cursor)
-        }));
-
-        let mut workbook = match workbook_result {
-            Ok(Ok(wb)) => wb,
-            Ok(Err(e)) => {
-                let error_msg = e.to_string();
-                return Err(
+            let mut options = XlsOptions::default();
+            options.max_cells = MAX_XLS_CELLS;
+            match Xls::new_with_options(Cursor::new(data), options) {
+                Ok(xls) => Ok(Sheets::Xls(xls)),
+                Err(XlsError::CellLimitExceeded { requested, max }) => Err(Error::ParseError(
+                    format!("XLS workbook needs {requested} cells, over the cell limit of {max}"),
+                )),
+                Err(_) => open_workbook_auto_from_rs(Cursor::new(data)).map_err(|e| {
+                    let error_msg = e.to_string();
                     if error_msg.contains("password") || error_msg.contains("encrypted") {
                         Error::ParseError("File is password-protected or encrypted".to_string())
                     } else if error_msg.contains("corrupt") || error_msg.contains("invalid") {
                         Error::CorruptedFile(format!("Corrupted XLS file: {}", error_msg))
                     } else {
                         Error::ParseError(format!("Failed to parse XLS: {}", error_msg))
-                    },
-                );
+                    }
+                }),
             }
+        }));
+
+        let mut workbook = match workbook_result {
+            Ok(Ok(wb)) => wb,
+            Ok(Err(e)) => return Err(e),
             Err(_) => {
                 return Err(Error::CorruptedFile(
                     "Corrupted or incomplete XLS file structure (panic during parsing)".to_string(),

@@ -1,12 +1,17 @@
-//! Image metadata must come from the header, not a full pixel decode.
+//! Small inputs must not make a parser allocate hundreds of MB.
 //!
-//! Found by the `image` fuzz target: a 3.6 KB JPEG whose header claims
-//! 65065 x 2439 pixels made the parser allocate ~476 MB to decode pixels it
-//! then threw away. A counting allocator measures the parse's peak heap use.
-//! (Own test binary: the global allocator applies to everything in it.)
+//! Both cases were found by fuzz targets:
+//! - `image`: a 3.6 KB JPEG whose header claims 65065 x 2439 pixels made the
+//!   parser decode ~476 MB of pixels it then threw away.
+//! - `xls`: a 6.6 KB XLS with one cell at row 63232, column 253 made calamine
+//!   build a ~16 million cell grid (~514 MB), which the parser then copied.
+//!
+//! A counting allocator measures each parse's peak heap use. (Own test
+//! binary: the global allocator applies to everything in it.)
 
 use omniparse::MetadataValue;
 use omniparse::parsers::Parser;
+use omniparse::parsers::document::XlsParser;
 use omniparse::parsers::image::{JpegParser, PngParser, TiffParser};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Mutex;
@@ -91,4 +96,29 @@ fn sample_images_parse_within_memory_limit() {
             peak / (1024 * 1024)
         );
     }
+}
+
+#[test]
+fn xls_with_huge_cell_range_is_rejected_before_allocating() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/huge_range.xls").unwrap();
+    let (result, peak) = peak_during(|| XlsParser.parse(&data, "application/vnd.ms-excel"));
+    let Err(err) = result else {
+        panic!("a ~16 million cell workbook should be refused, but parsed");
+    };
+    assert!(err.to_string().contains("cell limit"), "{err}");
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+#[test]
+fn sample_xls_parses_within_memory_limit() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/sample.xls").unwrap();
+    let (result, peak) = peak_during(|| XlsParser.parse(&data, "application/vnd.ms-excel"));
+    let result = result.unwrap();
+    assert_eq!(
+        result.metadata.get("sheet_count"),
+        Some(&MetadataValue::Number(2))
+    );
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
 }
