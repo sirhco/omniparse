@@ -295,7 +295,7 @@ fn format_yaml<W: Write + ?Sized>(
         content,
     };
 
-    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
+    serde_norway::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
 }
@@ -317,7 +317,7 @@ fn format_detection_yaml<W: Write + ?Sized>(
         detected_by,
     };
 
-    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
+    serde_norway::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
 }
