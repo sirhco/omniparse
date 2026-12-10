@@ -70,6 +70,22 @@ pub fn detect_openxml_type(data: &[u8]) -> Option<String> {
     detect_zip_container_type(Cursor::new(data))
 }
 
+/// Bytes of the `mimetype` entry detection reads. The longest OpenDocument
+/// MIME type is under 60 bytes.
+const MIMETYPE_READ_LIMIT: u64 = 256;
+
+/// Bytes of `[Content_Types].xml` detection reads. A real one is a few KB, up
+/// to ~100 KB for a deck with many slides; reading it whole let a zip bomb
+/// there inflate hundreds of MB before any parser ran.
+const CONTENT_TYPES_READ_LIMIT: u64 = 1024 * 1024;
+
+/// The first `limit` bytes of a ZIP entry, as (lossy) UTF-8.
+fn read_prefix(entry: impl Read, limit: u64) -> Option<String> {
+    let mut bytes = Vec::new();
+    entry.take(limit).read_to_end(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// Identify a ZIP-based document (OpenDocument, EPUB or OpenXML) from its
 /// archive directory.
 ///
@@ -81,47 +97,44 @@ pub fn detect_zip_container_type<R: Read + Seek>(reader: R) -> Option<String> {
     let mut archive = ZipArchive::new(reader).ok()?;
 
     // First check for OpenDocument format (has mimetype file)
-    if let Ok(mut mimetype_file) = archive.by_name("mimetype") {
-        let mut mimetype = String::new();
-        if mimetype_file.read_to_string(&mut mimetype).is_ok() {
-            let trimmed = mimetype.trim();
-            // Return the exact MIME type from the mimetype file. Both
-            // OpenDocument and EPUB declare their type in a stored `mimetype`
-            // entry; without the EPUB case here a `.epub` (being a ZIP) would
-            // fall through to the generic PK magic pattern and misdetect as DOCX.
-            if trimmed.starts_with("application/vnd.oasis.opendocument.")
-                || trimmed == "application/epub+zip"
-            {
-                return Some(trimmed.to_string());
-            }
+    if let Ok(mimetype_file) = archive.by_name("mimetype")
+        && let Some(mimetype) = read_prefix(mimetype_file, MIMETYPE_READ_LIMIT)
+    {
+        let trimmed = mimetype.trim();
+        // Return the exact MIME type from the mimetype file. Both
+        // OpenDocument and EPUB declare their type in a stored `mimetype`
+        // entry; without the EPUB case here a `.epub` (being a ZIP) would
+        // fall through to the generic PK magic pattern and misdetect as DOCX.
+        if trimmed.starts_with("application/vnd.oasis.opendocument.")
+            || trimmed == "application/epub+zip"
+        {
+            return Some(trimmed.to_string());
         }
     }
 
     // If not OpenDocument, check for OpenXML format (has [Content_Types].xml)
-    if let Ok(mut content_types_file) = archive.by_name("[Content_Types].xml") {
-        let mut content = String::new();
-        if content_types_file.read_to_string(&mut content).is_ok() {
-            // Check for specific content type entries to distinguish formats
-            if content.contains("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            {
-                return Some(
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string(),
-                );
-            } else if content.contains(
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            ) {
-                return Some(
-                    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                        .to_string(),
-                );
-            } else if content
-                .contains("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            {
-                return Some(
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        .to_string(),
-                );
-            }
+    if let Ok(content_types_file) = archive.by_name("[Content_Types].xml")
+        && let Some(content) = read_prefix(content_types_file, CONTENT_TYPES_READ_LIMIT)
+    {
+        // Check for specific content type entries to distinguish formats
+        if content.contains("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
+            return Some(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string(),
+            );
+        } else if content
+            .contains("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        {
+            return Some(
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                    .to_string(),
+            );
+        } else if content
+            .contains("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        {
+            return Some(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    .to_string(),
+            );
         }
     }
 

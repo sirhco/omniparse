@@ -4,8 +4,10 @@
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
+use crate::utils::security::check_zip_bomb;
 use rbook::Epub;
 use std::io::Cursor;
+use zip::ZipArchive;
 
 pub struct EpubParser;
 
@@ -19,6 +21,13 @@ impl Parser for EpubParser {
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
+        // rbook inflates chapters itself, so check the sizes the ZIP declares
+        // first (the `zip` crate stops reading an entry at its declared size).
+        // A file that is not a ZIP is left for rbook to reject.
+        if let Ok(mut archive) = ZipArchive::new(Cursor::new(data)) {
+            check_zip_bomb(&mut archive)?;
+        }
+
         // `rbook` requires the reader to be `'static`, so own the bytes.
         let epub = Epub::read(Cursor::new(data.to_vec()))
             .map_err(|e| Error::ParseError(format!("Failed to open EPUB: {e}")))?;

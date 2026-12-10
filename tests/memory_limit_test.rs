@@ -7,6 +7,10 @@
 //!   build a ~16 million cell grid (~514 MB), which the parser then copied.
 //! - XLSX, by the same mechanism: a 1.5 KB file with cells at A1 and XFD1000
 //!   asks calamine for a ~16 million cell grid when a sheet is read.
+//! - ZIP-based documents (DOCX, PPTX, XLSX, ODF, EPUB): a 286 KB DOCX whose
+//!   document.xml deflates from 280 MiB of text (a "zip bomb") was read into
+//!   memory in full. Type detection had the same problem with a bomb in
+//!   `[Content_Types].xml`, which it reads to tell DOCX, XLSX and PPTX apart.
 //! - OCR, with the `image` JPEG: OCR decodes the pixels, so it must refuse an
 //!   image that large before decoding (`ocr` feature).
 //!
@@ -15,7 +19,9 @@
 
 use omniparse::MetadataValue;
 use omniparse::parsers::Parser;
-use omniparse::parsers::document::{XlsParser, XlsxParser};
+use omniparse::parsers::document::{
+    DocxParser, OdpParser, OdsParser, OdtParser, PptxParser, XlsParser, XlsxParser,
+};
 use omniparse::parsers::image::{JpegParser, PngParser, TiffParser};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Mutex;
@@ -149,6 +155,103 @@ fn sample_xlsx_parses_within_memory_limit() {
     let result = result.unwrap();
     assert!(result.metadata.get("sheet_count").is_some());
     assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+/// Every ZIP-based parser must refuse the bomb before inflating it:
+/// `check_zip_bomb` reads only the sizes in the ZIP's central directory.
+#[test]
+fn zip_bomb_is_rejected_before_inflating() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/zip_bomb.docx").unwrap();
+    #[cfg_attr(not(feature = "epub"), allow(unused_mut))]
+    let mut parsers: Vec<(&dyn Parser, &str)> = vec![
+        (
+            &DocxParser,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        (
+            &PptxParser,
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        (&XlsxParser, XLSX_MIME),
+        (&OdtParser, "application/vnd.oasis.opendocument.text"),
+        (&OdsParser, "application/vnd.oasis.opendocument.spreadsheet"),
+        (
+            &OdpParser,
+            "application/vnd.oasis.opendocument.presentation",
+        ),
+    ];
+    #[cfg(feature = "epub")]
+    parsers.push((
+        &omniparse::parsers::document::EpubParser,
+        "application/epub+zip",
+    ));
+    for (parser, mime) in parsers {
+        let (result, peak) = peak_during(|| parser.parse(&data, mime));
+        let Err(err) = result else {
+            panic!(
+                "{}: a 280 MiB zip bomb should be refused, but parsed",
+                parser.name()
+            );
+        };
+        assert!(
+            err.to_string().contains("ZIP bomb"),
+            "{}: {err}",
+            parser.name()
+        );
+        assert!(
+            peak < LIMIT,
+            "{}: peak heap {} MB",
+            parser.name(),
+            peak / (1024 * 1024)
+        );
+    }
+}
+
+/// Detection runs before any parser, so it must not inflate a bomb either.
+#[test]
+fn detection_reads_a_bounded_prefix_of_content_types() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/zip_bomb_content_types.docx").unwrap();
+    let detector = omniparse::detection::TypeDetector::new();
+    let (detection, peak) = peak_during(|| detector.detect_from_bytes(&data));
+    assert_eq!(
+        detection.mime_type,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+#[test]
+fn sample_zip_documents_parse_within_memory_limit() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let cases: [(&dyn Parser, &str, &str); 3] = [
+        (
+            &DocxParser,
+            "test_data/document/sample.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        (
+            &PptxParser,
+            "test_data/document/sample.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        (
+            &OdtParser,
+            "test_data/document/sample.odt",
+            "application/vnd.oasis.opendocument.text",
+        ),
+    ];
+    for (parser, path, mime) in cases {
+        let data = std::fs::read(path).unwrap();
+        let (result, peak) = peak_during(|| parser.parse(&data, mime));
+        result.unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert!(
+            peak < LIMIT,
+            "{path}: peak heap {} MB",
+            peak / (1024 * 1024)
+        );
+    }
 }
 
 /// OCR decodes pixels (metadata doesn't), so it must check the header's
