@@ -7,15 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Deprecated
-- **chrono in the public API, to be replaced in 0.6.** chrono is unmaintained
-  (RUSTSEC-2026-0543). In 0.6, `MetadataValue::DateTime` will hold a
-  `jiff::Timestamp`, `Metadata::created()` / `modified()` will return
-  `Option<jiff::Timestamp>`, and `MetadataValue` will become
-  `#[non_exhaustive]`. JSON and YAML output keep the same RFC 3339 date
-  text. The docs on these items now say so; nothing changes in 0.5.
-- **`ocr::shared_engine()` (deprecated since 0.4.2) will be removed in 0.6.**
-  Use `ocr::try_shared_engine()`.
+## [0.6.0] - 2026-12-09
+
+### Changed
+- **Breaking: dates are `jiff::Timestamp`.** `MetadataValue::DateTime` and
+  `Metadata::created()` / `modified()` use `jiff::Timestamp` instead of
+  `chrono::DateTime<Utc>` (chrono is unmaintained, RUSTSEC-2026-0543).
+  Serialized output is unchanged. See `MIGRATION_v0.6.md`.
+- **Breaking: `MetadataValue` is `#[non_exhaustive]`.**
+- CLI `--format yaml` uses `serde_norway` instead of the unmaintained
+  `serde_yaml` (and its `unsafe-libyaml`, RUSTSEC-2024-0449). Output is
+  byte-identical.
+
+### Removed
+- **Breaking:** `ocr::shared_engine()`, deprecated since 0.4.2. Use
+  `ocr::try_shared_engine()`.
 
 ## [0.5.3] - 2026-12-09
 

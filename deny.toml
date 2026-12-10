@@ -77,8 +77,6 @@ ignore = [
     # pdf-extract -> lopdf, where it reads fonts embedded in input PDFs.
     # No maintained release of those dependents drops it yet.
     "RUSTSEC-2026-0192",
-
-    # --- Unmaintained, no maintained drop-in yet. Not vulnerabilities. ---
 ]
 
 [sources]
