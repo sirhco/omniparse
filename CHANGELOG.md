@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-10
+
 ### Added
 - gzip (`.gz`, `.tgz`, `.tar.gz`; `application/gzip`, `application/x-gzip`). `GzipParser` decompresses the file and hands the contents to the parser for their own type, so a `.tar.gz` lists its files and a `.csv.gz` extracts its CSV. The contents' type is detected from their bytes, with the file name stored in the gzip header deciding when the bytes only say plain text or unknown binary. The result adds `compression`, `inner_mime_type`, `original_filename`, `compressed_size` and `uncompressed_size` metadata. A file that would decompress to more than 256 MiB or 50 times its size, whichever is larger, is refused before it is decompressed; gzip inside gzip is not unpacked.
 
@@ -896,7 +898,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/sirhco/omniparse/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/sirhco/omniparse/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/sirhco/omniparse/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sirhco/omniparse/compare/v0.5.3...v0.6.0
