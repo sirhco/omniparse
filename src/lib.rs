@@ -239,6 +239,11 @@ use std::path::Path;
 pub use core::result::{Content, ExtractionResult, Metadata, MetadataValue};
 pub use core::{Error, Result};
 
+/// The [`jiff`] crate, re-exported so dates in [`MetadataValue::DateTime`] and
+/// [`Metadata::created`] can be named as `omniparse::jiff::Timestamp` without a
+/// separate dependency.
+pub use jiff;
+
 /// Extract text and metadata from a file at the specified path.
 ///
 /// This function automatically detects the file type using magic bytes and content analysis,

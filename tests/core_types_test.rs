@@ -475,3 +475,11 @@ fn test_datetime_json_from_0_5_still_deserializes() {
     let want: jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
     assert_eq!(value, MetadataValue::DateTime(want));
 }
+
+#[test]
+fn test_jiff_is_reexported_for_naming_dates() {
+    let ts: omniparse::jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
+    let mut metadata = Metadata::new();
+    metadata.insert("created".to_string(), MetadataValue::DateTime(ts));
+    assert_eq!(metadata.created(), Some(ts));
+}
