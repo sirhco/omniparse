@@ -406,6 +406,7 @@ impl TypeDetector {
             "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "odt" => "application/vnd.oasis.opendocument.text",
             "rtf" => "application/rtf",
+            "msg" => "application/vnd.ms-outlook",
 
             // Spreadsheets
             "xls" => "application/vnd.ms-excel",

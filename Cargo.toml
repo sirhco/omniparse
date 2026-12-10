@@ -94,6 +94,9 @@ dirs = { version = "6", optional = true }
 ureq = { version = "2", features = ["tls"], optional = true }
 sha2 = { version = "0.10", optional = true }
 cfb = "0.17"
+# Already built for calamine; decode Outlook MSG 8-bit strings in their code page.
+codepage = "0.1"
+encoding_rs = "0.8"
 
 [features]
 default = ["pdf", "markdown", "svg", "webp", "epub", "mp3"]

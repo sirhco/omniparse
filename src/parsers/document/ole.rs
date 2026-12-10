@@ -155,14 +155,18 @@ fn read_property(stream: &[u8], at: usize, code_page: u16) -> Option<String> {
 
 /// FILETIME (100 ns ticks since 1601-01-01 UTC) as `YYYY-MM-DDTHH:MM:SSZ`.
 fn filetime_to_iso(ticks: u64) -> Option<String> {
+    filetime_to_timestamp(ticks).map(|ts| ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+}
+
+/// FILETIME (100 ns ticks since 1601-01-01 UTC) as a timestamp, to the
+/// second. Zero (unset) and values outside jiff's range give `None`.
+pub(crate) fn filetime_to_timestamp(ticks: u64) -> Option<jiff::Timestamp> {
     const SECS_1601_TO_1970: i64 = 11_644_473_600;
     if ticks == 0 {
         return None;
     }
     let secs = i64::try_from(ticks / 10_000_000).ok()? - SECS_1601_TO_1970;
-    jiff::Timestamp::from_second(secs)
-        .ok()
-        .map(|ts| ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+    jiff::Timestamp::from_second(secs).ok()
 }
 
 #[cfg(test)]

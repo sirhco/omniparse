@@ -7,6 +7,7 @@ for every parser. CI runs them weekly (`.github/workflows/fuzz.yml`).
 | --------- | ----------------------------------------------------- |
 | `doc`     | Legacy Word (.doc)                                    |
 | `ppt`     | Legacy PowerPoint (.ppt)                              |
+| `msg`     | Outlook messages (.msg)                               |
 | `xls`     | Legacy Excel (.xls), via calamine                     |
 | `ooxml`   | DOCX, XLSX, PPTX                                      |
 | `odf`     | ODT, ODS, ODP, EPUB                                   |
@@ -14,7 +15,7 @@ for every parser. CI runs them weekly (`.github/workflows/fuzz.yml`).
 | `rtf`     | RTF                                                   |
 | `text`    | HTML, CSS, CSV, JSON, XML, Markdown, plain text, SVG  |
 | `image`   | PNG, JPEG, TIFF, WebP                                 |
-| `archive` | ZIP, TAR, MP3                                         |
+| `archive` | ZIP, TAR, gzip, MP3                                   |
 | `extract` | `extract_from_bytes`: detection + dispatch + parsing  |
 
 ## Running locally
