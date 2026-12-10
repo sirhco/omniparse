@@ -26,10 +26,13 @@ trap 'rm -rf "$TMP"' EXIT
 # Open the HTML in Writer (not Writer/Web, which can't export to Word 97).
 "$SOFFICE" --headless --infilter="HTML (StarWriter)" \
   --convert-to "doc:MS Word 97" --outdir "$TMP" "$OUT/legacy_source.html"
+"$SOFFICE" --headless --infilter="HTML (StarWriter)" \
+  --convert-to "doc:MS Word 97" --outdir "$TMP" "$OUT/legacy_table_source.html"
 "$SOFFICE" --headless --convert-to "ppt:MS PowerPoint 97" --outdir "$TMP" "$OUT/sample.odp"
 "$SOFFICE" --headless --convert-to "xls:MS Excel 97" --outdir "$TMP" "$OUT/sample.ods"
 
 mv "$TMP/legacy_source.doc" "$OUT/sample.doc"
+mv "$TMP/legacy_table_source.doc" "$OUT/table.doc"
 mv "$TMP/sample.ppt" "$OUT/sample.ppt"
 mv "$TMP/sample.xls" "$OUT/sample.xls"
-file "$OUT/sample.doc" "$OUT/sample.ppt" "$OUT/sample.xls"
+file "$OUT/sample.doc" "$OUT/table.doc" "$OUT/sample.ppt" "$OUT/sample.xls"

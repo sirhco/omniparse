@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **DOC tables come out one row per line.** Word ends both cells and rows
+  with the same mark (0x07), so every mark used to become a tab and a whole
+  table, plus the paragraph after it, ran together on one line. The parser
+  now reads the paragraph property pages (PlcBtePapx / PapxFkp) and treats
+  marks in row-end paragraphs (sprmPFTtp, or sprmPFInnerTtp for nested
+  tables) as line ends: `a\t\tc\nd\te\t\n…`. Cells stay tab-separated,
+  empty ones included. If the properties can't be read, the output is as
+  before.
+
 ## [0.5.2] - 2026-12-09
 
 ### Fixed

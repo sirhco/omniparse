@@ -95,6 +95,10 @@ struct Fib {
     table_stream: &'static str,
     fc_clx: usize,
     lcb_clx: usize,
+    /// PlcBtePapx (paragraph property pages) in the table stream; 0 when
+    /// absent. Only needed to tell table row ends from cell ends.
+    fc_plcf_bte_papx: usize,
+    lcb_plcf_bte_papx: usize,
 }
 
 /// Parse the FIB at the start of the WordDocument stream (MS-DOC 2.5.1).
@@ -133,15 +137,26 @@ fn parse_fib(word: &[u8]) -> std::result::Result<Fib, Structured> {
     if lcb_clx == 0 {
         return Err(fallback("empty CLX"));
     }
+    let fc_plcf_bte_papx = ole::read_u32(word, pos + 13 * 8).ok_or_else(short)? as usize;
+    let lcb_plcf_bte_papx = ole::read_u32(word, pos + 13 * 8 + 4).ok_or_else(short)? as usize;
     Ok(Fib {
         table_stream,
         fc_clx,
         lcb_clx,
+        fc_plcf_bte_papx,
+        lcb_plcf_bte_papx,
     })
 }
 
+/// Document text reassembled from the piece table, plus the WordDocument
+/// stream offset of each cell/row mark (0x07), in text order.
+struct PieceText {
+    text: String,
+    mark_offsets: Vec<u32>,
+}
+
 /// Reassemble the document text from the CLX piece table (MS-DOC 2.9.38).
-fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structured> {
+fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<PieceText, Structured> {
     let bad = || fallback("malformed piece table");
     let mut i = 0;
     // Skip Prc entries (property modifiers): 0x01, cbGrpprl u16, grpprl.
@@ -161,6 +176,7 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
     }
     let n = (lcb - 4) / 12;
     let mut text = String::new();
+    let mut mark_offsets = Vec::new();
     // Real documents' pieces don't overlap, so the source bytes they claim
     // can't exceed the stream. Bounding this stops overlapping pieces from
     // amplifying a small file into a huge string.
@@ -185,24 +201,144 @@ fn decode_pieces(word: &[u8], clx: &[u8]) -> std::result::Result<String, Structu
             let bytes = word
                 .get(start..start.checked_add(len).ok_or_else(bad)?)
                 .ok_or_else(bad)?;
+            mark_offsets.extend(
+                (0..bytes.len())
+                    .filter(|&j| bytes[j] == 0x07)
+                    .map(|j| (start + j) as u32),
+            );
             text.push_str(&ole::decode_cp1252(bytes));
         } else {
             let byte_len = len.checked_mul(2).ok_or_else(bad)?;
             claim(byte_len)?;
             let end = fc.checked_add(byte_len).ok_or_else(bad)?;
-            text.push_str(&ole::decode_utf16le(word.get(fc..end).ok_or_else(bad)?));
+            let bytes = word.get(fc..end).ok_or_else(bad)?;
+            let (units, _) = bytes.as_chunks::<2>();
+            mark_offsets.extend(
+                (0..units.len())
+                    .filter(|&j| units[j] == [0x07, 0x00])
+                    .map(|j| (fc + 2 * j) as u32),
+            );
+            text.push_str(&ole::decode_utf16le(bytes));
         }
     }
-    Ok(text)
+    Ok(PieceText { text, mark_offsets })
+}
+
+/// sprmPFTtp: the paragraph ends a table row.
+const SPRM_P_F_TTP: u16 = 0x2417;
+/// sprmPFInnerTtp: the paragraph ends a row of a nested table.
+const SPRM_P_F_INNER_TTP: u16 = 0x244C;
+
+/// WordDocument offset ranges `[start, end)` of the paragraphs that end a
+/// table row, read from the paragraph property pages (PlcBtePapx and its
+/// PapxFkp pages, MS-DOC 2.8.6 / 2.9.175). Malformed pages are skipped:
+/// without this the row ends simply read as cell ends.
+fn row_end_ranges(word: &[u8], table: &[u8], fib: &Fib) -> Vec<(u32, u32)> {
+    let Some(plc) = fib
+        .fc_plcf_bte_papx
+        .checked_add(fib.lcb_plcf_bte_papx)
+        .and_then(|end| table.get(fib.fc_plcf_bte_papx..end))
+    else {
+        return Vec::new();
+    };
+    if plc.len() < 4 || !(plc.len() - 4).is_multiple_of(8) {
+        return Vec::new();
+    }
+    let n = (plc.len() - 4) / 8;
+    let mut ranges = Vec::new();
+    for k in 0..n {
+        let Some(pn) = ole::read_u32(plc, (n + 1) * 4 + k * 4) else {
+            continue;
+        };
+        let page_start = (pn & 0x003F_FFFF) as usize * 512;
+        if let Some(page) = word.get(page_start..page_start + 512) {
+            papx_page_row_ends(page, &mut ranges);
+        }
+    }
+    ranges.sort_unstable();
+    ranges
+}
+
+/// Row-end paragraph ranges from one 512-byte PapxFkp page.
+fn papx_page_row_ends(page: &[u8], ranges: &mut Vec<(u32, u32)>) {
+    let crun = usize::from(page[511]);
+    for i in 0..crun {
+        let (Some(start), Some(end)) =
+            (ole::read_u32(page, i * 4), ole::read_u32(page, (i + 1) * 4))
+        else {
+            return;
+        };
+        // BxPap: 1-byte offset (in words) of the PapxInFkp, then 12 reserved.
+        let Some(&b_offset) = page.get((crun + 1) * 4 + i * 13) else {
+            return;
+        };
+        if b_offset == 0 {
+            continue; // paragraph with default properties
+        }
+        let at = usize::from(b_offset) * 2;
+        // PapxInFkp: cb, or 0 then cb'; GrpPrlAndIstd is 2*cb-1 or 2*cb' bytes.
+        let grpprl_and_istd = match page.get(at) {
+            Some(0) => page
+                .get(at + 1)
+                .and_then(|&cb| page.get(at + 2..at + 2 + 2 * usize::from(cb))),
+            Some(&cb) => page.get(at + 1..at + 2 * usize::from(cb)),
+            None => None,
+        };
+        // Skip the 2-byte istd (style index) before the sprms.
+        if let Some(grpprl) = grpprl_and_istd.and_then(|g| g.get(2..))
+            && ends_row(grpprl)
+        {
+            ranges.push((start, end));
+        }
+    }
+}
+
+/// Whether a paragraph's sprms (MS-DOC 2.6) set fTtp or fInnerTtp.
+fn ends_row(mut grpprl: &[u8]) -> bool {
+    while let Some(op) = ole::read_u16(grpprl, 0) {
+        let operand = &grpprl[2..];
+        // spra (top 3 bits) gives the operand size; 6 means variable.
+        let size = match op >> 13 {
+            0 | 1 => 1,
+            2 | 4 | 5 => 2,
+            3 => 4,
+            7 => 3,
+            _ => match op {
+                // sprmTDefTable: u16 cb, then cb - 1 bytes.
+                0xD608 => match ole::read_u16(operand, 0) {
+                    Some(cb) => 2 + usize::from(cb).saturating_sub(1),
+                    None => return false,
+                },
+                // Anything else variable: u8 cb, then cb bytes. (sprmPChgTabs
+                // with cb 255 is longer; give up rather than misread.)
+                _ => match operand.first() {
+                    Some(255) if op == 0xC615 => return false,
+                    Some(&cb) => 1 + usize::from(cb),
+                    None => return false,
+                },
+            },
+        };
+        if (op == SPRM_P_F_TTP || op == SPRM_P_F_INNER_TTP) && operand.first() == Some(&1) {
+            return true;
+        }
+        let Some(rest) = operand.get(size..) else {
+            return false;
+        };
+        grpprl = rest;
+    }
+    false
 }
 
 /// Turn Word's in-band control characters into plain text: paragraph and
-/// line marks become `\n`, cell and row-end marks (0x07) `\t`; a
+/// line marks become `\n`; a cell mark (0x07) becomes `\t`, and a row-end
+/// mark (also 0x07; `row_ends[k]` is true when the k-th 0x07 ends a row)
+/// replaces the last cell's `\t` with `\n`; a
 /// non-breaking hyphen (0x1E) becomes `-`; field codes are dropped and field
 /// results kept; other C0 controls, including the optional hyphen (0x1F),
 /// are removed.
-fn clean_word_text(raw: &str) -> String {
+fn clean_word_text(raw: &str, row_ends: &[bool]) -> String {
     let mut out = String::with_capacity(raw.len());
+    let mut marks_seen = 0;
     // One entry per open field: true while in its code (hidden), false once
     // its separator (0x14) has been seen and its result is showing.
     let mut fields: Vec<bool> = Vec::new();
@@ -210,6 +346,10 @@ fn clean_word_text(raw: &str) -> String {
     // field is still in its code. A counter keeps this O(1) per character.
     let mut hidden: usize = 0;
     for c in raw.chars() {
+        let row_end = c == '\u{07}' && {
+            marks_seen += 1;
+            row_ends.get(marks_seen - 1) == Some(&true)
+        };
         match c {
             '\u{13}' => {
                 fields.push(true);
@@ -238,9 +378,16 @@ fn clean_word_text(raw: &str) -> String {
         }
         match c {
             '\r' | '\u{0B}' | '\u{0C}' => out.push('\n'),
-            // Cell and row-end marks are both 0x07 and can't be told
-            // apart without paragraph properties (an empty cell also gives
-            // two in a row), so each is a tab: cells keep their positions.
+            // Row end: the row's last cell already ended with a tab.
+            '\u{07}' if row_end => {
+                if out.ends_with('\t') {
+                    out.pop();
+                }
+                out.push('\n');
+            }
+            // Cell end. Without paragraph properties a row end reads as
+            // one too (an empty cell also gives two marks in a row), so
+            // every cell keeps its position.
             '\u{07}' => out.push('\t'),
             '\u{1E}' => out.push('-'),
             '\n' | '\t' => out.push(c),
@@ -266,7 +413,18 @@ fn parse_structured(
         .checked_add(fib.lcb_clx)
         .and_then(|end| table.get(fib.fc_clx..end))
         .ok_or_else(|| fallback("CLX outside table stream"))?;
-    let text = clean_word_text(&decode_pieces(&word, clx)?);
+    let pieces = decode_pieces(&word, clx)?;
+    let row_end_paragraphs = row_end_ranges(&word, &table, &fib);
+    let row_ends: Vec<bool> = pieces
+        .mark_offsets
+        .iter()
+        .map(|&offset| {
+            // Last range starting at or before `offset`; ranges don't overlap.
+            let i = row_end_paragraphs.partition_point(|&(start, _)| start <= offset);
+            i > 0 && offset < row_end_paragraphs[i - 1].1
+        })
+        .collect();
+    let text = clean_word_text(&pieces.text, &row_ends);
     if text.trim().is_empty() {
         return Err(fallback("no text in piece table"));
     }
@@ -640,17 +798,18 @@ mod tests {
     fn clean_word_text_strips_fields_and_controls() {
         assert_eq!(
             clean_word_text(
-                "A \u{13} HYPERLINK \"x\" \u{14}link\u{15} B \u{13}PAGE\u{15}C\u{07}D\u{01}\r"
+                "A \u{13} HYPERLINK \"x\" \u{14}link\u{15} B \u{13}PAGE\u{15}C\u{07}D\u{01}\r",
+                &[]
             ),
             "A link B C\tD"
         );
         // Nested field inside a field's code is hidden with the code.
         assert_eq!(
-            clean_word_text("\u{13}outer \u{13}inner\u{14}x\u{15}\u{14}shown\u{15}"),
+            clean_word_text("\u{13}outer \u{13}inner\u{14}x\u{15}\u{14}shown\u{15}", &[]),
             "shown"
         );
         assert_eq!(
-            clean_word_text("one\u{0B}two\u{0C}three"),
+            clean_word_text("one\u{0B}two\u{0C}three", &[]),
             "one\ntwo\nthree"
         );
     }
@@ -658,8 +817,8 @@ mod tests {
     #[test]
     fn clean_word_text_maps_hyphens() {
         // 0x1E non-breaking hyphen is a real hyphen; 0x1F optional hyphen is dropped.
-        assert_eq!(clean_word_text("555\u{1E}1234"), "555-1234");
-        assert_eq!(clean_word_text("op\u{1F}tional"), "optional");
+        assert_eq!(clean_word_text("555\u{1E}1234", &[]), "555-1234");
+        assert_eq!(clean_word_text("op\u{1F}tional", &[]), "optional");
     }
 
     #[test]
@@ -670,7 +829,39 @@ mod tests {
         let raw = "a\u{07}\u{07}c\u{07}\u{07}\
                    d\u{07}e\u{07}\u{07}\u{07}\
                    g\u{07}h\u{07}i\u{07}\u{07}";
-        assert_eq!(clean_word_text(raw), "a\t\tc\t\td\te\t\t\tg\th\ti");
+        assert_eq!(clean_word_text(raw, &[]), "a\t\tc\t\td\te\t\t\tg\th\ti");
+    }
+
+    #[test]
+    fn clean_word_text_ends_rows_where_marked() {
+        // Same table; marks 4, 8 and 12 end rows.
+        let raw = "a\u{07}\u{07}c\u{07}\u{07}\
+                   d\u{07}e\u{07}\u{07}\u{07}\
+                   g\u{07}h\u{07}i\u{07}\u{07}after";
+        let row_ends: Vec<bool> = (1..=12).map(|k| k % 4 == 0).collect();
+        assert_eq!(
+            clean_word_text(raw, &row_ends),
+            "a\t\tc\nd\te\t\ng\th\ti\nafter"
+        );
+    }
+
+    #[test]
+    fn ends_row_reads_ttp_flags_after_other_sprms() {
+        // sprmPFInTable=1, then sprmTDefTable (u16 cb=4: 3 bytes), then fTtp=1.
+        let grpprl = [
+            0x16, 0x24, 0x01, //
+            0x08, 0xD6, 0x04, 0x00, 0xAA, 0xBB, 0xCC, //
+            0x17, 0x24, 0x01,
+        ];
+        assert!(ends_row(&grpprl));
+        // Nested table row end.
+        assert!(ends_row(&[0x4C, 0x24, 0x01]));
+        // fTtp present but 0, and in-table only.
+        assert!(!ends_row(&[0x17, 0x24, 0x00]));
+        assert!(!ends_row(&[0x16, 0x24, 0x01]));
+        // Truncated operands stop the scan instead of misreading.
+        assert!(!ends_row(&[0x08, 0xD6, 0xFF, 0xFF, 0x17, 0x24, 0x01]));
+        assert!(!ends_row(&[0x17]));
     }
 
     #[test]
@@ -746,6 +937,6 @@ mod tests {
     fn clean_word_text_handles_deep_unclosed_field_stack() {
         let mut raw = "\u{13}\u{14}".repeat(200_000);
         raw.push_str(&"x".repeat(200_000));
-        assert_eq!(clean_word_text(&raw), "x".repeat(200_000));
+        assert_eq!(clean_word_text(&raw, &[]), "x".repeat(200_000));
     }
 }

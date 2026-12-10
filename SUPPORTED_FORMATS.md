@@ -262,6 +262,8 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - OLE2 container parsing
   - Text from the File Information Block and piece table (8-bit and UTF-16 pieces)
   - Field codes removed, only field results kept
+  - Tables as one line per row with tab-separated cells (empty cells kept);
+    row ends come from paragraph properties (fTtp)
   - Document properties from `\x05SummaryInformation`
   - Fallback to a printable-text byte scan if the structured read fails
 - **Metadata Extracted**:
@@ -272,7 +274,7 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - `legacy_parse_strategy`: `structured` or `byte_scan`
   - `parser_note`: Explains the fallback (only on the `byte_scan` path)
 - **Error Handling**: Encrypted documents return `ParseError("File is password-protected or encrypted")`
-- **Note**: Formatting, tables and embedded objects are not reconstructed; output is plain text
+- **Note**: Formatting and embedded objects are not reconstructed; output is plain text
 
 ### Microsoft Excel (XLSX)
 - **MIME Types**: 
