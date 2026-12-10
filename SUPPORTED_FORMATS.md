@@ -32,6 +32,11 @@ This document provides a comprehensive list of all file formats supported by Omn
 | Email (EML) | `.eml` | `message/rfc822` | ✅ Supported |
 | ODS | `.ods` | `application/vnd.oasis.opendocument.spreadsheet` | ✅ Supported |
 | ODP | `.odp` | `application/vnd.oasis.opendocument.presentation` | ✅ Supported |
+| Markdown | `.md`, `.markdown` | `text/markdown`, `text/x-markdown` | ✅ Supported (`markdown` feature, on by default) |
+| EPUB | `.epub` | `application/epub+zip`, `application/epub` | ✅ Supported (`epub` feature, on by default) |
+| SVG | `.svg` | `image/svg+xml` | ✅ Supported (`svg` feature, on by default) |
+| WebP | `.webp` | `image/webp` | ✅ Supported (`webp` feature, on by default) |
+| MP3 | `.mp3` | `audio/mpeg`, `audio/mp3` | ✅ Supported (`mp3` feature, on by default) |
 
 ## Summary
 

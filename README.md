@@ -1,11 +1,11 @@
 # Omniparse
 
-A Rust toolkit for detecting and extracting metadata, text, and content from hundreds of different file formats. Omniparse provides both a command-line interface and a library API, serving as a Rust equivalent to Apache Tika.
+A Rust toolkit for detecting and extracting metadata, text, and content from 30+ file formats. Omniparse provides both a command-line interface and a library API, serving as a Rust equivalent to Apache Tika.
 
 ## Features
 
 - **Automatic Type Detection**: Identifies file types using magic bytes, content analysis, and extension fallback
-- **Multiple Format Support**: Extracts content from 25+ formats across text, document, image, audio, and archive categories
+- **Multiple Format Support**: Extracts content from 30+ formats across text, document, email, image, audio, and archive categories
 - **Rich Metadata Extraction**: Full EXIF for JPEG/TIFF, OpenGraph / Twitter / canonical for HTML, ID3 for MP3, OPF for EPUB, version/encryption/forms/annotations for PDF, and more
 - **OCR Subsystem**: Optional classical and ML OCR pipelines for images and scanned PDFs. Pure Rust. Models download on first use for the ML backend (or pre-fetch via `omniparse models download`); classical backend has no external dependencies.
 - **Production Web Service**: Ship-ready Axum example (`examples/web_service_prod.rs`) with Cloud Logging JSON, Prometheus `/metrics`, liveness/readiness probes, request limits, panic catcher, graceful shutdown — baked into the published Docker image and one-command deployable to Google Cloud Run via `deploy/cloud-run/deploy.sh`.
