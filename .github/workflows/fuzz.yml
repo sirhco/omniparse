@@ -31,7 +31,7 @@ jobs:
       matrix:
         target: [doc, ppt, xls, ooxml, odf, pdf, rtf, text, image, archive, extract]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       # The prebuilt cargo-fuzz is a musl binary and would default to the
       # musl target, where the address sanitizer can't run: the Fuzz step
@@ -43,7 +43,7 @@ jobs:
         with:
           workspaces: fuzz
       - name: Restore corpus
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -59,13 +59,13 @@ jobs:
           -print_final_stats=1
       - name: Save corpus
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
       - name: Upload crashing input
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-artifacts-${{ matrix.target }}
           path: fuzz/artifacts/${{ matrix.target }}
