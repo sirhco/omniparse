@@ -28,6 +28,7 @@ This document provides a comprehensive list of all file formats supported by Omn
 | XLSX | `.xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | ✅ Supported |
 | PPT | `.ppt` | `application/vnd.ms-powerpoint` | ✅ Supported |
 | PPTX | `.pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | ✅ Supported |
+| Outlook MSG | `.msg` | `application/vnd.ms-outlook` | ✅ Supported |
 | ODS | `.ods` | `application/vnd.oasis.opendocument.spreadsheet` | ✅ Supported |
 | ODP | `.odp` | `application/vnd.oasis.opendocument.presentation` | ✅ Supported |
 
@@ -58,6 +59,7 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (.xlsx) | ✅ **Supported** | Document |
 | `application/vnd.ms-powerpoint` (.ppt) | ✅ **Supported** | Document |
 | `application/vnd.openxmlformats-officedocument.presentationml.presentation` (.pptx) | ✅ **Supported** | Document |
+| `application/vnd.ms-outlook` (.msg) | ✅ **Supported** | Document |
 | `application/rtf` | ✅ **Supported** | Document |
 | `application/vnd.oasis.opendocument.text` (.odt) | ✅ **Supported** | Document |
 | `application/vnd.oasis.opendocument.spreadsheet` (.ods) | ✅ **Supported** | Document |
@@ -346,6 +348,26 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - `parser_note`: Explains the fallback (only on the `byte_scan` path)
 - **Note**: Speaker notes are not extracted
 
+### Outlook Message (MSG)
+- **MIME Types**: `application/vnd.ms-outlook`
+- **Extensions**: `.msg`
+- **Features**:
+  - OLE2 container parsing of the message's MAPI properties ([MS-OXMSG])
+  - Detected from the container's `__properties_version1.0` and `__substg1.0_*` entries, so it is recognised without the `.msg` extension
+  - Unicode and 8-bit string properties; 8-bit strings are decoded in the message's code page (Big5, Shift_JIS, UTF-8, ...)
+  - Body: the plain-text body, or the HTML body converted to text when there is no plain-text one
+  - Recipients by type (To, Cc, Bcc) with their SMTP addresses; Exchange-internal (`/O=...`) addresses are left out
+  - Attachments are listed with their size, not extracted; an attached message is listed as `(embedded message)`
+- **Content**: A `From:`/`To:`/`Cc:`/`Bcc:`/`Date:`/`Subject:` header block, the body, then an `Attachments:` list
+- **Metadata Extracted**:
+  - `subject` (also as `title`), `from` (also as `author`), `to`, `cc`, `bcc`
+  - `sent`, `received`, `created`, `modified`: dates
+  - `message_class` (e.g. `IPM.Note`), `message_id`
+  - `recipient_count`, `attachment_count`, `attachments` (list of `name (N bytes)`)
+  - `body_format`: `text`, `html` or `none`
+- **Limits**: Files up to 100 MB. At most 1000 recipients and 1000 attachments are read.
+- **Note**: A message whose only body is RTF (no plain-text or HTML body) gives the header block without a body
+
 ### OpenDocument Text (ODT)
 - **MIME Types**: 
   - `application/vnd.oasis.opendocument.text`
@@ -574,12 +596,13 @@ The following formats have been recently added to Omniparse:
 - ✅ **Excel XLSX** (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `.xlsx`) - Modern Excel format
 - ✅ **PowerPoint** (`application/vnd.ms-powerpoint`, `.ppt`) - Old PowerPoint format
 - ✅ **PowerPoint PPTX** (`application/vnd.openxmlformats-officedocument.presentationml.presentation`, `.pptx`) - Modern PowerPoint format
+- ✅ **Outlook MSG** (`application/vnd.ms-outlook`, `.msg`) - Outlook saved messages via OLE2 parsing
 - ✅ **ODS** (`application/vnd.oasis.opendocument.spreadsheet`) - OpenDocument Spreadsheet
 - ✅ **ODP** (`application/vnd.oasis.opendocument.presentation`) - OpenDocument Presentation
 
 ### Implementation Notes
 - **HTML/CSS**: Implemented using specialized parsers (scraper, cssparser)
-- **Legacy Office formats (.doc, .xls, .ppt)**: Use OLE2 structure parsing with calamine for XLS
+- **Legacy Office formats (.doc, .xls, .ppt, .msg)**: Use OLE2 structure parsing with calamine for XLS
 - **Spreadsheets (XLSX, ODS)**: Full cell extraction with formula value support
 - **Presentations (PPTX, ODP)**: Complete slide and speaker notes extraction
 - **RTF**: Custom RTF control word parser
@@ -666,3 +689,5 @@ For detailed API documentation, see:
 - [Main README](README.md)
 - [API Documentation](https://docs.rs/omniparse)
 - [Examples](examples/)
+
+[MS-OXMSG]: https://learn.microsoft.com/openspecs/exchange_server_protocols/ms-oxmsg

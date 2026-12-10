@@ -34,6 +34,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "msg"
+path = "fuzz_targets/msg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "xls"
 path = "fuzz_targets/xls.rs"
 test = false

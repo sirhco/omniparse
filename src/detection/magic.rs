@@ -144,7 +144,9 @@ pub fn detect_zip_container_type<R: Read + Seek>(reader: R) -> Option<String> {
 /// Map the root-storage entries of an opened OLE2 container to a MIME type.
 ///
 /// Only exact stream names count: `WordDocument` (DOC), `Workbook` / `Book`
-/// (XLS), `PowerPoint Document` (PPT). A real file carries only one of them.
+/// (XLS), `PowerPoint Document` (PPT), and `__properties_version1.0` beside
+/// `__substg1.0_*` property streams (Outlook MSG). A real file carries only
+/// one of them.
 fn classify_ole2_root<F: Read + Seek>(cf: &cfb::CompoundFile<F>) -> Option<(String, f32)> {
     let names: Vec<String> = cf
         .read_root_storage()
@@ -158,13 +160,16 @@ fn classify_ole2_root<F: Read + Seek>(cf: &cfb::CompoundFile<F>) -> Option<(Stri
         Some(("application/vnd.ms-excel".to_string(), 0.90))
     } else if has("PowerPoint Document") {
         Some(("application/vnd.ms-powerpoint".to_string(), 0.90))
+    } else if has("__properties_version1.0") && names.iter().any(|n| n.starts_with("__substg1.0_"))
+    {
+        Some(("application/vnd.ms-outlook".to_string(), 0.90))
     } else {
         None
     }
 }
 
 /// Detect the subtype of an OLE2 (Compound File) container from its root
-/// directory: DOC, XLS or PPT.
+/// directory: DOC, XLS, PPT or MSG.
 ///
 /// Takes any seekable reader, so `TypeDetector::detect_from_path` can pass
 /// the whole file rather than its 8 KB sample. Returns `None` if the reader
@@ -212,6 +217,9 @@ fn scan_ole2_stream_names(data: &[u8]) -> Option<(String, f32)> {
     }
     if contains_stream_name(data, b"PowerPoint Document") {
         return Some(("application/vnd.ms-powerpoint".to_string(), 0.90));
+    }
+    if contains_stream_name(data, b"__properties_version1.0") {
+        return Some(("application/vnd.ms-outlook".to_string(), 0.90));
     }
     None
 }

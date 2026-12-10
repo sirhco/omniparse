@@ -34,6 +34,7 @@ A Rust toolkit for detecting and extracting metadata, text, and content from hun
 - Microsoft Word (DOCX, DOC)
 - Microsoft Excel (XLSX, XLS)
 - Microsoft PowerPoint (PPTX, PPT)
+- Outlook messages (MSG): headers, recipients, body and attachment list
 - OpenDocument Text (ODT)
 - OpenDocument Spreadsheet (ODS)
 - OpenDocument Presentation (ODP)
@@ -405,6 +406,7 @@ Omniparse has recently added support for 9 additional document formats:
 - **XLSX/XLS**: Extract data from Excel spreadsheets (modern and legacy)
 - **PPTX/PPT**: Extract text from PowerPoint presentations (modern and legacy)
 - **DOC**: Extract content from legacy Word documents
+- **MSG**: Extract headers, recipients, body and the attachment list from Outlook messages
 
 ### OpenDocument Formats
 - **ODS**: Extract data from OpenDocument spreadsheets

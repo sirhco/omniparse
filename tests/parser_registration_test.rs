@@ -31,6 +31,7 @@ const REQUIRED_MIME_TYPES: &[&str] = &[
     "application/vnd.ms-excel",
     "application/msword",
     "application/vnd.ms-powerpoint",
+    "application/vnd.ms-outlook",
     // Images
     "image/jpeg",
     "image/jpg",

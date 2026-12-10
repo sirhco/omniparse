@@ -21,6 +21,7 @@ seed doc     document/*.doc
 # SummaryInformation, so mutations rarely reach the slide records. See
 # fuzz/README.md for how the small copy was made.
 mkdir -p "$corpus/ppt" && cp "$root"/fuzz/seeds/ppt/* "$corpus/ppt/"
+seed msg     document/*.msg
 seed xls     document/*.xls
 seed ooxml   document/*.docx document/*.xlsx document/*.pptx
 seed odf     document/*.odt document/*.ods document/*.odp document/*.epub
@@ -28,5 +29,5 @@ seed pdf     document/*.pdf ocr/*.pdf
 seed rtf     text/*.rtf
 seed text    text/*.html text/*.css text/*.csv text/*.json text/*.xml text/*.md text/*.txt image/*.svg
 seed image   image/*.png image/*.jpg image/*.tiff image/*.webp ocr/*.png ocr/*.jpg
-seed archive archive/*.zip archive/*.tar audio/*.mp3
+seed archive archive/*.zip archive/*.tar archive/*.gz audio/*.mp3
 seed extract '*/*'

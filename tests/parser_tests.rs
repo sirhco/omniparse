@@ -773,3 +773,49 @@ fn test_gzip_parser_rejects_corrupt_and_nested_gzip() {
     let err = parser.parse(&nested, "application/gzip").unwrap_err();
     assert!(err.to_string().contains("gzip inside gzip"), "{err}");
 }
+
+#[test]
+fn test_msg_parser_reads_the_sample_message() {
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("application/vnd.ms-outlook").unwrap();
+    let data = fs::read("test_data/document/sample.msg").unwrap();
+    let result = parser.parse(&data, "application/vnd.ms-outlook").unwrap();
+    assert_eq!(
+        result.metadata.get("message_class"),
+        Some(&MetadataValue::Text("IPM.Note".to_string()))
+    );
+    assert_eq!(
+        result.metadata.get("attachments"),
+        Some(&MetadataValue::List(vec![MetadataValue::Text(
+            "q4-report.csv (30 bytes)".to_string()
+        )]))
+    );
+    match &result.content {
+        Content::Text(t) => assert!(t.contains("Subject: Quarterly report – Q4 ✓"), "{t}"),
+        other => panic!("expected text, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_msg_parser_rejects_other_files() {
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("application/vnd.ms-outlook").unwrap();
+    assert!(
+        parser
+            .parse(b"not an OLE2 file", "application/vnd.ms-outlook")
+            .is_err()
+    );
+    // A Word document is OLE2 too, but not a message.
+    let doc = fs::read("test_data/document/sample.doc").unwrap();
+    let err = parser
+        .parse(&doc, "application/vnd.ms-outlook")
+        .unwrap_err();
+    assert!(err.to_string().contains("not an Outlook message"), "{err}");
+}
+
+#[test]
+fn test_msg_is_detected_from_its_bytes_alone() {
+    let data = fs::read("test_data/document/sample.msg").unwrap();
+    let result = omniparse::extract_from_bytes(&data, None).unwrap();
+    assert_eq!(result.mime_type, "application/vnd.ms-outlook");
+}

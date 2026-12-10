@@ -87,6 +87,9 @@ impl FileSizeLimits {
 
     /// Maximum size for PPT files (50 MB)
     pub const PPT: usize = 50 * 1024 * 1024;
+
+    /// Maximum size for Outlook MSG files (100 MB; attachments are stored inside)
+    pub const MSG: usize = 100 * 1024 * 1024;
 }
 
 /// Validate file size against a maximum limit
