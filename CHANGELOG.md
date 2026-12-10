@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `extract_from_path`, `extract_from_bytes` and `extract_from_path_async` reuse one lazily built extractor instead of building the detector and every parser on each call. A small in-memory extraction drops from about 3.3 µs to 0.2 µs; results are unchanged.
+- `extract_from_path_async` runs detection and parsing on Tokio's blocking thread pool (`spawn_blocking`) instead of on the async worker thread, so a large or slow file no longer stalls other tasks on the runtime. It now reads the file through the same streaming path as `extract_from_path`, and its results are identical to it.
 
 ### Fixed
 - TIFF: a next-IFD offset that leads back into the IFD chain (found by the `image` fuzz target, a 134-byte file whose IFD points to itself) made page counting loop forever. Counting now stops at an IFD it has already seen.
