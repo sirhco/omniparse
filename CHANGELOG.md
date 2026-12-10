@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Metadata keys are kept in sorted order (`Metadata` now uses a `BTreeMap`). `Metadata::keys()` and the JSON and YAML output list them alphabetically, so the same file gives byte-identical output on every run; before, the order changed from run to run. The values are unchanged, and the plain-text output was already sorted.
 
+### Fixed
+- Docs: the README and crate docs said "25+" (and "hundreds of") formats; the count is now 30+. The summary table in `SUPPORTED_FORMATS.md` was missing Markdown, EPUB, SVG, WebP and MP3, which ship in the default features.
+
 ## [0.6.5] - 2026-12-10
 
 ### Added

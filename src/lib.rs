@@ -1,6 +1,6 @@
 //! # Omniparse — Rust content extraction toolkit
 //!
-//! Apache-Tika-style detection and extraction for 25+ file formats. Pure
+//! Apache-Tika-style detection and extraction for 30+ file formats. Pure
 //! Rust, no system libraries, optional async / parallel / OCR.
 //!
 //! ## Supported formats

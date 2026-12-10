@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Omniparse is a Rust library + CLI for detecting file types and extracting text/metadata from 25+ formats (text, Office/OpenDocument, PDF, images, archives). Pure Rust, no FFI. Apache Tika inspired.
+Omniparse is a Rust library + CLI for detecting file types and extracting text/metadata from 30+ formats (text, Office/OpenDocument, PDF, email, images, audio, archives). Pure Rust, no FFI. Apache Tika inspired.
 
 Published crate: `omniparse` on crates.io. Edition 2024.
 
