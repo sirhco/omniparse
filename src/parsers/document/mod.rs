@@ -27,4 +27,4 @@ pub use pdf::PdfParser;
 pub use ppt::PptParser;
 pub use pptx::PptxParser;
 pub use xls::{MAX_XLS_CELLS, XlsParser};
-pub use xlsx::XlsxParser;
+pub use xlsx::{MAX_XLSX_CELLS, XlsxParser};
