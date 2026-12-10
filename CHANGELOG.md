@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
 ### Added
 - **Fuzzing.** `fuzz/` holds cargo-fuzz targets for every parser family
   plus the full `extract_from_bytes` pipeline, seeded from `test_data/`

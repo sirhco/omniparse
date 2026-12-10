@@ -63,21 +63,21 @@ Add Omniparse to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-omniparse = "0.4"
+omniparse = "0.5"
 ```
 
 For async support:
 
 ```toml
 [dependencies]
-omniparse = { version = "0.4", features = ["async"] }
+omniparse = { version = "0.5", features = ["async"] }
 ```
 
 For parallel processing:
 
 ```toml
 [dependencies]
-omniparse = { version = "0.4", features = ["parallel"] }
+omniparse = { version = "0.5", features = ["parallel"] }
 ```
 
 For broader PDF coverage (Lucidchart / Word print-to-PDF / linearized
@@ -85,14 +85,14 @@ PDFs that the default lopdf-based tiers can't load):
 
 ```toml
 [dependencies]
-omniparse = { version = "0.4", features = ["pdf-extract"] }
+omniparse = { version = "0.5", features = ["pdf-extract"] }
 ```
 
 To build without PDF support at all (smaller dependency tree):
 
 ```toml
 [dependencies]
-omniparse = { version = "0.4", default-features = false, features = ["markdown", "svg", "webp", "epub", "mp3"] }
+omniparse = { version = "0.5", default-features = false, features = ["markdown", "svg", "webp", "epub", "mp3"] }
 ```
 
 Full feature reference: see [Cargo features](#cargo-features) in this
