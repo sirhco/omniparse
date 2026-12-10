@@ -170,7 +170,7 @@ impl RtfParser {
             // Find the end of the info group (matching closing brace)
             let mut brace_count = 0;
             let mut info_end = 0;
-            for (i, ch) in info_section.chars().enumerate() {
+            for (i, ch) in info_section.char_indices() {
                 match ch {
                     '{' => brace_count += 1,
                     '}' => {
@@ -230,7 +230,7 @@ impl RtfParser {
             // Find the closing brace
             let mut brace_count = 1;
             let mut field_end = 0;
-            for (i, ch) in field_section.chars().enumerate() {
+            for (i, ch) in field_section.char_indices() {
                 match ch {
                     '{' => brace_count += 1,
                     '}' => {
@@ -341,6 +341,40 @@ impl Parser for RtfParser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn text_meta(r: &ExtractionResult, key: &str) -> Option<String> {
+        match r.metadata.get(key) {
+            Some(MetadataValue::Text(t)) => Some(t.clone()),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn info_fields_with_non_ascii_text_are_extracted_whole() {
+        let rtf = "{\\rtf1\\ansi{\\info{\\title Caf\u{e9} Men\u{fc}}{\\author Zo\u{eb} \u{d8}rsted}}\n\
+                   Body}";
+        let r = RtfParser.parse(rtf.as_bytes(), "application/rtf").unwrap();
+        assert_eq!(
+            text_meta(&r, "title").as_deref(),
+            Some("Caf\u{e9} Men\u{fc}")
+        );
+        assert_eq!(
+            text_meta(&r, "author").as_deref(),
+            Some("Zo\u{eb} \u{d8}rsted")
+        );
+    }
+
+    /// Input found by the `rtf` fuzz target: invalid UTF-8 inside `{\\info}`
+    /// made the parser slice a string inside a character and panic.
+    #[test]
+    fn info_group_with_invalid_utf8_does_not_panic() {
+        const HEX: &str = "7b5c727466315c616e73695c64656666300a7b5c666f6e7474626c7b5c66302054696d6573204e657720526f6d616e3b7d7d0a7b5c696e666f7b5c86968b939adfac9e6d706c652052544620446f63756d656e747d7b5c6175f8ffffffffffff7f74686f72205465737420417574686f727d84a37375626a6563742046697874757265205320446f63756d656e747d2e7b5c617574686f72205465736573204e652120526f6d616e3b7d7d0a7b5c696e666f7b5c7469746c652053616d706c74200a";
+        let data: Vec<u8> = (0..HEX.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&HEX[i..i + 2], 16).unwrap())
+            .collect();
+        let _ = RtfParser.parse(&data, "application/rtf");
+    }
 
     #[test]
     fn test_rtf_parser_name() {

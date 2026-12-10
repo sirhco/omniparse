@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Fuzzing.** `fuzz/` holds cargo-fuzz targets for every parser family
+  plus the full `extract_from_bytes` pipeline, seeded from `test_data/`
+  (`fuzz/seed-corpus.sh`). `.github/workflows/fuzz.yml` runs each weekly
+  and on demand, keeps the grown corpus in the Actions cache and uploads
+  any crashing input. See `fuzz/README.md`.
+
+### Fixed
+- **RTF title/author/subject were cut short, or the parser panicked, when
+  `{\info}` held non-ASCII text.** A character count was used as a byte
+  offset. Found by the new `rtf` fuzz target.
+
 ## [0.5.0] - 2026-12-09
 
 Breaking only for library callers of the OCR API and for anyone still using
