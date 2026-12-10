@@ -1,11 +1,9 @@
 //! WebP image parser. Extracts dimensions, color type, and any embedded EXIF.
 
-use crate::core::{Error, ExtractionResult, Metadata, MetadataValue, Result};
+use crate::core::{ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::parsers::image::exif::extract_exif_fields;
 use crate::parsers::image::maybe_ocr_content;
-use image::ImageReader;
-use std::io::Cursor;
 
 pub struct WebpParser;
 
@@ -19,18 +17,14 @@ impl Parser for WebpParser {
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
-        let img = ImageReader::new(Cursor::new(data))
-            .with_guessed_format()
-            .map_err(|e| Error::ParseError(format!("Failed to read WebP: {}", e)))?
-            .decode()
-            .map_err(|e| Error::ParseError(format!("Failed to decode WebP: {}", e)))?;
+        let img = super::read_header(data, "WebP")?;
 
         let mut metadata = Metadata::new();
-        metadata.insert("width".into(), MetadataValue::Number(img.width() as i64));
-        metadata.insert("height".into(), MetadataValue::Number(img.height() as i64));
+        metadata.insert("width".into(), MetadataValue::Number(img.width as i64));
+        metadata.insert("height".into(), MetadataValue::Number(img.height as i64));
         metadata.insert(
             "color_type".into(),
-            MetadataValue::Text(format!("{:?}", img.color())),
+            MetadataValue::Text(format!("{:?}", img.color)),
         );
 
         // WebP stores EXIF in the "EXIF" RIFF chunk. `kamadak-exif`'s reader

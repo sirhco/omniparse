@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any crashing input. See `fuzz/README.md`.
 
 ### Fixed
+- **A few KB of image could make the parser allocate hundreds of MB.** The
+  PNG, JPEG, TIFF and WebP parsers decoded every pixel just to report width,
+  height and colour type; a 3.6 KB JPEG claiming 65065 x 2439 pixels peaked
+  at ~457 MB. They now read the header only (OCR, when enabled, still
+  decodes). An image whose header is valid but whose pixel data is corrupt
+  now returns its metadata instead of an error. Found by the `image` fuzz
+  target.
 - **RTF title/author/subject were cut short, or the parser panicked, when
   `{\info}` held non-ASCII text.** A character count was used as a byte
   offset. Found by the new `rtf` fuzz target.
