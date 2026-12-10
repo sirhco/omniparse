@@ -28,7 +28,6 @@
 //! # Ok::<(), omniparse::Error>(())
 //! ```
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -152,16 +151,17 @@ pub struct Metadata {
 /// Metadata values can be of various types to accommodate different kinds
 /// of information. This enum provides type-safe representation of metadata.
 ///
+/// New variants may be added in minor releases, so a `match` on it needs a `_` arm.
+///
 /// # Examples
 ///
 /// ```
 /// use omniparse::MetadataValue;
-/// use chrono::Utc;
 ///
 /// let text_value = MetadataValue::Text("Example".to_string());
 /// let number_value = MetadataValue::Number(42);
 /// let float_value = MetadataValue::Float(3.14);
-/// let date_value = MetadataValue::DateTime(Utc::now());
+/// let date_value = MetadataValue::DateTime(jiff::Timestamp::now());
 /// let bool_value = MetadataValue::Boolean(true);
 /// let list_value = MetadataValue::List(vec![
 ///     MetadataValue::Text("item1".to_string()),
@@ -169,6 +169,7 @@ pub struct Metadata {
 /// ]);
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[non_exhaustive]
 pub enum MetadataValue {
     /// Text value
     ///
@@ -188,7 +189,7 @@ pub enum MetadataValue {
     /// Date and time
     ///
     /// A UTC timestamp, used for creation dates, modification dates, etc.
-    DateTime(DateTime<Utc>),
+    DateTime(jiff::Timestamp),
 
     /// Boolean value
     ///
@@ -336,7 +337,7 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
-    pub fn created(&self) -> Option<DateTime<Utc>> {
+    pub fn created(&self) -> Option<jiff::Timestamp> {
         match self.get("created") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),
             _ => None,
@@ -359,7 +360,7 @@ impl Metadata {
     /// }
     /// # Ok::<(), omniparse::Error>(())
     /// ```
-    pub fn modified(&self) -> Option<DateTime<Utc>> {
+    pub fn modified(&self) -> Option<jiff::Timestamp> {
         match self.get("modified") {
             Some(MetadataValue::DateTime(dt)) => Some(*dt),
             _ => None,

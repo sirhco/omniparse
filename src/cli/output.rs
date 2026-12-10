@@ -168,7 +168,9 @@ fn format_metadata_value_text<W: Write + ?Sized>(
         MetadataValue::Text(s) => write!(writer, "{}", s)?,
         MetadataValue::Number(n) => write!(writer, "{}", n)?,
         MetadataValue::Float(f) => write!(writer, "{}", f)?,
-        MetadataValue::DateTime(dt) => write!(writer, "{}", dt.to_rfc3339())?,
+        MetadataValue::DateTime(dt) => {
+            write!(writer, "{}", dt.strftime("%Y-%m-%dT%H:%M:%S%.f%:z"))?
+        }
         MetadataValue::Boolean(b) => write!(writer, "{}", b)?,
         MetadataValue::List(items) => {
             write!(writer, "[")?;
@@ -180,6 +182,7 @@ fn format_metadata_value_text<W: Write + ?Sized>(
             }
             write!(writer, "]")?;
         }
+        other => write!(writer, "{other:?}")?,
     }
     Ok(())
 }
@@ -295,7 +298,7 @@ fn format_yaml<W: Write + ?Sized>(
         content,
     };
 
-    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
+    serde_norway::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
 }
@@ -317,7 +320,36 @@ fn format_detection_yaml<W: Write + ?Sized>(
         detected_by,
     };
 
-    serde_yaml::to_writer(writer, &output).map_err(std::io::Error::other)?;
+    serde_norway::to_writer(writer, &output).map_err(std::io::Error::other)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dates read the same in every format as they did with chrono.
+    #[test]
+    fn date_output_is_unchanged_in_every_format() {
+        let mut metadata = Metadata::new();
+        let created: jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
+        metadata.insert("created".into(), MetadataValue::DateTime(created));
+        let result = ExtractionResult {
+            mime_type: "x/y".into(),
+            content: Content::None,
+            metadata,
+            detection_confidence: 1.0,
+        };
+        let render = |format: OutputFormat| {
+            let mut out = Vec::new();
+            format_extraction_result(&mut out, &result, &format, false).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        assert!(render(OutputFormat::Text).contains("  created: 2024-01-15T10:30:00+00:00\n"));
+        assert!(render(OutputFormat::Json).contains(r#""DateTime": "2024-01-15T10:30:00Z""#));
+        assert!(
+            render(OutputFormat::Yaml).contains("    created: !DateTime 2024-01-15T10:30:00Z\n")
+        );
+    }
 }

@@ -750,3 +750,47 @@ fn test_cli_legacy_ocr_ml_env_is_ignored_with_notice() {
         "{json}"
     );
 }
+
+/// YAML output must stay byte-identical across the YAML library swap.
+/// Metadata is a HashMap, so lines are compared sorted.
+#[test]
+fn test_cli_yaml_output_is_stable() {
+    let output = Command::cargo_bin("omniparse")
+        .unwrap()
+        .args(["--format", "yaml", "test_data/document/table.doc"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let mut got: Vec<String> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let mut want: Vec<String> = [
+        "mime_type: application/msword",
+        "detection_confidence: 0.9",
+        "metadata:",
+        "  fields:",
+        "    legacy_parse_strategy: !Text structured",
+        "    title: !Text Legacy Word Table Fixture",
+        r#"content: "Before the table.\na\t\tc\nd\te\t\ng\th\ti\nAfter the table.""#,
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    got.sort();
+    want.sort();
+    assert_eq!(got, want);
+}
+
+#[test]
+fn test_cli_tar_file_list_dates_keep_offset_format() {
+    Command::cargo_bin("omniparse")
+        .unwrap()
+        .args(["--format", "json", "test_data/archive/sample.tar"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "file1.txt (size: 21, modified: 2025-11-17T04:06:01+00:00)",
+        ));
+}

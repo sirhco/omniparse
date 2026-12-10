@@ -4,7 +4,6 @@
 //! `Exif\0\0`, standalone TIFF files, and WebP `EXIF` chunks.
 
 use crate::core::MetadataValue;
-use chrono::{NaiveDateTime, TimeZone, Utc};
 use exif::{In, Reader, Tag, Value};
 use std::io::Cursor;
 
@@ -131,10 +130,10 @@ fn first_rational(value: &Value) -> Option<f64> {
     }
 }
 
-fn parse_exif_datetime(s: &str) -> Option<chrono::DateTime<Utc>> {
-    // EXIF format: "YYYY:MM:DD HH:MM:SS"
-    let naive = NaiveDateTime::parse_from_str(s.trim(), "%Y:%m:%d %H:%M:%S").ok()?;
-    Utc.from_local_datetime(&naive).single()
+fn parse_exif_datetime(s: &str) -> Option<jiff::Timestamp> {
+    // EXIF format: "YYYY:MM:DD HH:MM:SS", no zone; read as UTC as before.
+    let naive = jiff::civil::DateTime::strptime("%Y:%m:%d %H:%M:%S", s.trim()).ok()?;
+    jiff::tz::TimeZone::UTC.to_timestamp(naive).ok()
 }
 
 fn gps_decimal(exif: &exif::Exif, value_tag: Tag, ref_tag: Tag, negative: u8) -> Option<f64> {
@@ -160,4 +159,17 @@ fn gps_decimal(exif: &exif::Exif, value_tag: Tag, ref_tag: Tag, negative: u8) ->
         decimal = -decimal;
     }
     Some(decimal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_exif_datetime;
+
+    #[test]
+    fn parses_exif_datetime_as_utc() {
+        let want: jiff::Timestamp = "2024-01-15T10:30:00Z".parse().unwrap();
+        assert_eq!(parse_exif_datetime(" 2024:01:15 10:30:00 "), Some(want));
+        assert_eq!(parse_exif_datetime("2024:13:40 99:00:00"), None);
+        assert_eq!(parse_exif_datetime("not a date"), None);
+    }
 }

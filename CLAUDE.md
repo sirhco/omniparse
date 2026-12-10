@@ -49,7 +49,7 @@ Extraction pipeline: **detect → dispatch → parse**. Single orchestrator (`co
 - `src/detection/` — `TypeDetector` combines magic bytes, content heuristics, and extension fallback. Returns `DetectionResult { mime_type, confidence, method }` where `confidence` ∈ [0,1] and reflects method reliability (magic > content > extension).
 - `src/parsers/` — one module per category (`text`, `document`, `image`, `archive`). All implement the `Parser` trait (`supported_types`, `parse`, optional `parse_stream`, `name`). Must be `Send + Sync`.
 - `src/parsers/mod.rs` — `ParserRegistry::default()` is the single source of truth for which parsers ship. **To add a new format**: implement `Parser`, add the module, then register the parser in `ParserRegistry::default()`. Nothing else discovers parsers.
-- `src/cli/` — clap-derived `Cli` args + output formatters (json/yaml/text via serde_yaml/serde_json).
+- `src/cli/` — clap-derived `Cli` args + output formatters (json/yaml/text via serde_norway/serde_json).
 - `src/utils/parallel.rs` — `process_files_parallel` (requires `parallel` feature / rayon).
 - `src/utils/streaming.rs` — stream helpers; parsers can override `parse_stream` for large files.
 
@@ -75,4 +75,4 @@ Performance tests in `tests/performance_test.rs` — targets documented in `PERF
 
 ## Docs index
 
-`README.md`, `SUPPORTED_FORMATS.md`, `CHANGELOG.md`, `MIGRATION_v0.3.0.md`, `MIGRATION_v0.4.md`, `MIGRATION_v0.5.md`, `fuzz/README.md`, `RELEASE_NOTES_v0.2.0.md`, `PERFORMANCE_BENCHMARK_REPORT.md`, `PERFORMANCE_DOCUMENTATION_INDEX.md`, `examples/README.md`, `examples/WEB_SERVICE_GUIDE.md`.
+`README.md`, `SUPPORTED_FORMATS.md`, `CHANGELOG.md`, `MIGRATION_v0.3.0.md`, `MIGRATION_v0.4.md`, `MIGRATION_v0.5.md`, `MIGRATION_v0.6.md`, `fuzz/README.md`, `RELEASE_NOTES_v0.2.0.md`, `PERFORMANCE_BENCHMARK_REPORT.md`, `PERFORMANCE_DOCUMENTATION_INDEX.md`, `examples/README.md`, `examples/WEB_SERVICE_GUIDE.md`.

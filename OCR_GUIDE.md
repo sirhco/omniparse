@@ -135,7 +135,7 @@ Programmatic equivalents live on [`omniparse::ocr::ml`]:
 
 ```toml
 [dependencies]
-omniparse = { version = "0.5", features = ["ocr-ml"] }
+omniparse = { version = "0.6", features = ["ocr-ml"] }
 ```
 
 ### Command line
@@ -168,7 +168,7 @@ println!("{}", output.text);
 
 ```toml
 [dependencies]
-omniparse = { version = "0.5", features = ["ocr", "ocr-train"] }
+omniparse = { version = "0.6", features = ["ocr", "ocr-train"] }
 ```
 
 (`ocr-train` is only needed for prototype generation; drop it for runtime-

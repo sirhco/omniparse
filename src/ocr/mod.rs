@@ -622,12 +622,6 @@ pub fn try_shared_engine() -> std::result::Result<&'static OcrEngine, &'static O
     ENGINE.get_or_init(build_engine_from_env).as_ref()
 }
 
-/// Shared engine, panicking on a configuration error.
-#[deprecated(since = "0.4.2", note = "use try_shared_engine")]
-pub fn shared_engine() -> &'static OcrEngine {
-    try_shared_engine().unwrap_or_else(|e| panic!("{e}"))
-}
-
 /// Build the classical OCR engine from the `OMNIPARSE_OCR_*` environment
 /// variables documented on [`try_shared_engine`].
 fn build_engine_from_env() -> std::result::Result<OcrEngine, OcrError> {

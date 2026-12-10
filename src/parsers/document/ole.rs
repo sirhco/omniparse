@@ -160,7 +160,9 @@ fn filetime_to_iso(ticks: u64) -> Option<String> {
         return None;
     }
     let secs = i64::try_from(ticks / 10_000_000).ok()? - SECS_1601_TO_1970;
-    chrono::DateTime::from_timestamp(secs, 0).map(|dt| dt.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+    jiff::Timestamp::from_second(secs)
+        .ok()
+        .map(|ts| ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
 }
 
 #[cfg(test)]

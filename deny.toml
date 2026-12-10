@@ -77,14 +77,6 @@ ignore = [
     # pdf-extract -> lopdf, where it reads fonts embedded in input PDFs.
     # No maintained release of those dependents drops it yet.
     "RUSTSEC-2026-0192",
-
-    # --- Unmaintained, no maintained drop-in yet. Not vulnerabilities. ---
-    # chrono: its `DateTime` is in omniparse's public API, so replacing it is
-    # a breaking change for a later major release.
-    "RUSTSEC-2026-0543",
-    # unsafe-libyaml, via serde_yaml: used only to serialise our own CLI
-    # output (`--format yaml`), never to parse input.
-    "RUSTSEC-2024-0449",
 ]
 
 [sources]

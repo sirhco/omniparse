@@ -45,15 +45,4 @@ fn bad_prototype_path_is_reported_not_fatal() {
         Some(MetadataValue::Text(e)) => assert!(e.contains(&missing), "{e}"),
         other => panic!("expected ocr_error text, got {other:?}"),
     }
-
-    // R9: the deprecated accessor panics (catchable) instead of exiting.
-    #[allow(deprecated)]
-    let panicked = std::panic::catch_unwind(|| {
-        let _ = omniparse::ocr::shared_engine();
-    })
-    .is_err();
-    assert!(
-        panicked,
-        "shared_engine() must panic on a configuration error"
-    );
 }
