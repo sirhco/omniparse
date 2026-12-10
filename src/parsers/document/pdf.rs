@@ -37,6 +37,10 @@ impl Parser for PdfParser {
     }
 
     fn parse(&self, data: &[u8], mime_type: &str) -> Result<ExtractionResult> {
+        // Every tier below inflates the PDF's streams; refuse a decompression
+        // bomb before any of them runs.
+        check_inflated_size(data)?;
+
         // Tier 1 — strict load.
         match Document::load_mem(data) {
             Ok(doc) => finalize_from_doc(doc, mime_type, "strict", false),
@@ -294,7 +298,11 @@ fn repair_trailing_junk(data: &[u8]) -> Option<Vec<u8>> {
 /// scanner.
 fn raw_scan_text(data: &[u8]) -> String {
     let mut out = String::new();
-    for stream in iter_streams(data) {
+    for (dict, stream) in iter_streams(data) {
+        // Image data never holds text operators; don't inflate it.
+        if is_image_stream(dict) {
+            continue;
+        }
         // Try every common PDF stream filter; whichever decodes into bytes
         // that contain `Tj`/`TJ` tokens contributes operators. Failed
         // decodes return None and are skipped. The uncompressed-fallback
@@ -342,16 +350,19 @@ fn decode_ascii85(data: &[u8]) -> Option<Vec<u8>> {
     ascii85::decode(s).ok()
 }
 
-/// Yield each stream payload in `data`. Looks for the exact tokens
-/// `stream\n` (or `stream\r\n`) and the next `endstream`. Skips anything
-/// it can't bracket cleanly.
-fn iter_streams<'a>(data: &'a [u8]) -> impl Iterator<Item = &'a [u8]> + 'a {
+/// Yield each stream in `data` as `(dictionary, payload)`. Looks for the
+/// exact tokens `stream\n` (or `stream\r\n`) and the next `endstream`, and
+/// skips anything it can't bracket cleanly. The dictionary is the bytes
+/// between the preceding `obj` keyword (at most [`STREAM_DICT_LOOKBACK`]
+/// bytes back) and `stream`.
+fn iter_streams<'a>(data: &'a [u8]) -> impl Iterator<Item = (&'a [u8], &'a [u8])> + 'a {
     let mut cursor = 0usize;
     std::iter::from_fn(move || {
         loop {
             let rest = data.get(cursor..)?;
             let rel = find_subsequence(rest, b"stream")?;
-            cursor += rel + b"stream".len();
+            let keyword_start = cursor + rel;
+            cursor = keyword_start + b"stream".len();
             // PDF spec: `stream` keyword is followed by EOL (`\r\n` or `\n`).
             let payload_start = match data.get(cursor) {
                 Some(b'\r') if data.get(cursor + 1) == Some(&b'\n') => cursor + 2,
@@ -362,9 +373,79 @@ fn iter_streams<'a>(data: &'a [u8]) -> impl Iterator<Item = &'a [u8]> + 'a {
             let end_rel = find_subsequence(rest, b"endstream")?;
             let payload_end = payload_start + end_rel;
             cursor = payload_end + b"endstream".len();
-            return Some(&data[payload_start..payload_end]);
+            let window_start = keyword_start.saturating_sub(STREAM_DICT_LOOKBACK);
+            let window = &data[window_start..keyword_start];
+            let dict_start = window
+                .windows(3)
+                .rposition(|w| w == b"obj")
+                .map_or(window_start, |i| window_start + i + 3);
+            return Some((
+                &data[dict_start..keyword_start],
+                &data[payload_start..payload_end],
+            ));
         }
     })
+}
+
+/// How far before a `stream` keyword to look for its object's dictionary.
+const STREAM_DICT_LOOKBACK: usize = 4096;
+
+/// `/Subtype /Image` (or `/ImageMask`): pixel data, which text extraction
+/// never decodes.
+fn is_image_stream(dict: &[u8]) -> bool {
+    find_subsequence(dict, b"/Image").is_some()
+}
+
+/// Bytes the non-image FlateDecode streams of a PDF may inflate to, unless
+/// the file is large enough that [`MAX_PDF_INFLATE_RATIO`] allows more.
+pub const MAX_PDF_INFLATED_BYTES: u64 = 256 * 1024 * 1024;
+
+/// A PDF's non-image streams may also inflate to this many times the file
+/// size. Content streams, fonts and object streams compress about 5–20:1; a
+/// decompression bomb is around 1000:1.
+pub const MAX_PDF_INFLATE_RATIO: u64 = 50;
+
+/// Fail with [`Error::ParseError`] if the PDF's non-image FlateDecode streams
+/// inflate past the limit. lopdf and pdf-extract have no size limit of their
+/// own, so this counts the inflated bytes (into a sink, without keeping them)
+/// before any tier runs, and stops counting at the limit.
+fn check_inflated_size(data: &[u8]) -> Result<()> {
+    let limit = MAX_PDF_INFLATED_BYTES.max(MAX_PDF_INFLATE_RATIO.saturating_mul(data.len() as u64));
+    check_inflated_size_against(data, limit)
+}
+
+fn check_inflated_size_against(data: &[u8], limit: u64) -> Result<()> {
+    let mut total = 0u64;
+    for (dict, payload) in iter_streams(data) {
+        if is_image_stream(dict) {
+            continue;
+        }
+        total += inflated_len(payload, limit - total + 1);
+        if total > limit {
+            return Err(Error::ParseError(format!(
+                "PDF streams inflate to more than {limit} bytes from a {} byte file, \
+                 over the inflate limit",
+                data.len()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// How many bytes `payload` inflates to as zlib, counting at most `cap`.
+/// A payload that is not zlib, or is corrupt, counts what decoded before the
+/// error.
+fn inflated_len(payload: &[u8], cap: u64) -> u64 {
+    let mut decoder = ZlibDecoder::new(payload).take(cap);
+    let mut buf = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    while let Ok(n) = decoder.read(&mut buf) {
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+    }
+    total
 }
 
 fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
@@ -375,7 +456,9 @@ fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 fn inflate_zlib(data: &[u8]) -> Option<Vec<u8>> {
-    let mut decoder = ZlibDecoder::new(data);
+    // `check_inflated_size` already bounds non-image streams; the cap keeps
+    // this function safe on its own.
+    let mut decoder = ZlibDecoder::new(data).take(MAX_PDF_INFLATED_BYTES);
     let mut out = Vec::new();
     decoder.read_to_end(&mut out).ok()?;
     Some(out)
@@ -909,6 +992,61 @@ fn maybe_ocr_pdf_images(_doc: &Document) -> (Option<String>, Option<Vec<(String,
 
 #[cfg(test)]
 mod tests {
+    /// A stream object `N 0 obj << dict >> stream … endstream endobj`
+    /// whose payload is `plain` zlib-compressed.
+    fn stream_object(number: u32, dict: &str, plain: &[u8]) -> Vec<u8> {
+        use flate2::{Compression, write::ZlibEncoder};
+        use std::io::Write;
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        encoder.write_all(plain).unwrap();
+        let payload = encoder.finish().unwrap();
+        let mut out = format!(
+            "{number} 0 obj\n<< {dict} /Length {} /Filter /FlateDecode >>\nstream\n",
+            payload.len()
+        )
+        .into_bytes();
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(b"\nendstream\nendobj\n");
+        out
+    }
+
+    #[test]
+    fn inflate_check_counts_content_streams_across_the_file() {
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        pdf.extend(stream_object(1, "", &[b'a'; 600]));
+        pdf.extend(stream_object(2, "/Type /ObjStm", &[b'b'; 600]));
+        // 1200 bytes in total: over a 1000 byte limit, though each is under it.
+        let err = check_inflated_size_against(&pdf, 1000).unwrap_err();
+        assert!(err.to_string().contains("inflate limit"), "{err}");
+        assert!(check_inflated_size_against(&pdf, 1200).is_ok());
+    }
+
+    #[test]
+    fn inflate_check_skips_image_streams() {
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        pdf.extend(stream_object(
+            1,
+            "/Type /XObject /Subtype /Image",
+            &[0; 5000],
+        ));
+        pdf.extend(stream_object(
+            2,
+            "/Subtype/Image /ImageMask true",
+            &[0; 5000],
+        ));
+        pdf.extend(stream_object(3, "", &[b'a'; 500]));
+        assert!(check_inflated_size_against(&pdf, 1000).is_ok());
+    }
+
+    #[test]
+    fn inflated_len_stops_at_the_cap_and_tolerates_non_zlib() {
+        let object = stream_object(1, "", &[b'a'; 10_000]);
+        let (_, payload) = iter_streams(&object).next().unwrap();
+        assert_eq!(inflated_len(payload, u64::MAX), 10_000);
+        assert_eq!(inflated_len(payload, 100), 100);
+        assert_eq!(inflated_len(b"not zlib at all", u64::MAX), 0);
+    }
+
     use super::*;
 
     #[test]

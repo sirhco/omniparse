@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Write two "zip bomb" DOCX fixtures for tests/memory_limit_test.rs: each is
-about 280 KB and declares a part of 280 MiB that deflates about 1000:1.
+"""Write decompression-bomb fixtures for tests/memory_limit_test.rs. Each is
+about 280 KB and holds 280 MiB that deflates about 1000:1.
 
 - test_data/document/zip_bomb.docx: the bomb is word/document.xml, which the
   DOCX parser reads.
 - test_data/document/zip_bomb_content_types.docx: the bomb is
   [Content_Types].xml, which type detection reads to tell DOCX/XLSX/PPTX apart.
+- test_data/document/pdf_bomb.pdf: a one-page PDF whose FlateDecode content
+  stream is the bomb, which every PDF tier would inflate to extract text.
 
 Run from the repository root:
-    python3 scripts/make_zip_bomb_fixture.py
+    python3 scripts/make_bomb_fixtures.py
 """
 import zipfile
+import zlib
 
 BOMB_BYTES = 280 * 1024 * 1024
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
@@ -53,3 +56,35 @@ with zip_file("test_data/document/zip_bomb_content_types.docx") as z:
     # The DOCX type comes first, then a long run of whitespace.
     write_bomb(z, "[Content_Types].xml", CONTENT_TYPES[:-len("</Types>")], b" ", "</Types>")
     z.writestr("word/document.xml", DOCUMENT_HEAD + "hello" + DOCUMENT_TAIL)
+
+
+def pdf_with_content(content):
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(content)
+        + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return out
+
+
+compressor = zlib.compressobj(9)
+content = compressor.compress(b"BT /F1 12 Tf 72 720 Td (")
+chunk = b"a" * (1024 * 1024)
+for _ in range(BOMB_BYTES // len(chunk)):
+    content += compressor.compress(chunk)
+content += compressor.compress(b") Tj ET") + compressor.flush()
+with open("test_data/document/pdf_bomb.pdf", "wb") as f:
+    f.write(pdf_with_content(content))

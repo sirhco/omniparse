@@ -11,6 +11,8 @@
 //!   document.xml deflates from 280 MiB of text (a "zip bomb") was read into
 //!   memory in full. Type detection had the same problem with a bomb in
 //!   `[Content_Types].xml`, which it reads to tell DOCX, XLSX and PPTX apart.
+//! - PDF: a 286 KB PDF whose FlateDecode content stream inflates to 280 MiB
+//!   was inflated in full to extract its text.
 //! - gzip: a 280 KB file of 280 MiB of zeros must be refused before it is
 //!   decompressed.
 //! - OCR, with the `image` JPEG: OCR decodes the pixels, so it must refuse an
@@ -247,6 +249,39 @@ fn sample_zip_documents_parse_within_memory_limit() {
     for (parser, path, mime) in cases {
         let data = std::fs::read(path).unwrap();
         let (result, peak) = peak_during(|| parser.parse(&data, mime));
+        result.unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert!(
+            peak < LIMIT,
+            "{path}: peak heap {} MB",
+            peak / (1024 * 1024)
+        );
+    }
+}
+
+/// A PDF must be refused before any tier (lopdf, raw scan, pdf-extract)
+/// inflates its streams.
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_bomb_is_rejected_before_inflating() {
+    use omniparse::parsers::document::PdfParser;
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/document/pdf_bomb.pdf").unwrap();
+    let (result, peak) = peak_during(|| PdfParser.parse(&data, "application/pdf"));
+    let Err(err) = result else {
+        panic!("a PDF inflating to 280 MiB should be refused, but parsed");
+    };
+    assert!(err.to_string().contains("inflate limit"), "{err}");
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn sample_pdfs_parse_within_memory_limit() {
+    use omniparse::parsers::document::PdfParser;
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for path in ["test_data/document/sample.pdf", "test_data/ocr/scanned.pdf"] {
+        let data = std::fs::read(path).unwrap();
+        let (result, peak) = peak_during(|| PdfParser.parse(&data, "application/pdf"));
         result.unwrap_or_else(|e| panic!("{path}: {e}"));
         assert!(
             peak < LIMIT,
