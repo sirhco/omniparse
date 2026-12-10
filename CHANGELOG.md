@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-10
+
 ### Changed
 - Metadata keys are kept in sorted order (`Metadata` now uses a `BTreeMap`). `Metadata::keys()` and the JSON and YAML output list them alphabetically, so the same file gives byte-identical output on every run; before, the order changed from run to run. The values are unchanged, and the plain-text output was already sorted.
 
@@ -915,7 +917,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.5...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.6...HEAD
+[0.6.6]: https://github.com/sirhco/omniparse/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/sirhco/omniparse/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/sirhco/omniparse/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/sirhco/omniparse/compare/v0.6.2...v0.6.3
