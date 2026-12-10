@@ -29,7 +29,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// Result of a content extraction operation
 ///
@@ -129,6 +129,10 @@ pub enum Content {
 /// properties. The metadata structure provides convenient accessor methods
 /// for common fields.
 ///
+/// Keys are kept in sorted order, so [`keys`](Metadata::keys) and the
+/// serialized form (JSON, YAML) list them alphabetically and the output is
+/// the same on every run.
+///
 /// # Examples
 ///
 /// ```
@@ -143,7 +147,7 @@ pub enum Content {
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Metadata {
-    fields: HashMap<String, MetadataValue>,
+    fields: BTreeMap<String, MetadataValue>,
 }
 
 /// Possible metadata value types
@@ -215,7 +219,7 @@ impl Metadata {
     /// ```
     pub fn new() -> Self {
         Self {
-            fields: HashMap::new(),
+            fields: BTreeMap::new(),
         }
     }
 
@@ -257,7 +261,7 @@ impl Metadata {
         self.fields.insert(key, value);
     }
 
-    /// Get an iterator over all metadata keys
+    /// Get an iterator over all metadata keys, in sorted order
     ///
     /// # Examples
     ///
@@ -268,8 +272,9 @@ impl Metadata {
     /// metadata.insert("title".to_string(), MetadataValue::Text("Doc".to_string()));
     /// metadata.insert("author".to_string(), MetadataValue::Text("Alice".to_string()));
     ///
+    /// // Keys come back in sorted order.
     /// let keys: Vec<_> = metadata.keys().collect();
-    /// assert_eq!(keys.len(), 2);
+    /// assert_eq!(keys, ["author", "title"]);
     /// ```
     pub fn keys(&self) -> impl Iterator<Item = &String> {
         self.fields.keys()
