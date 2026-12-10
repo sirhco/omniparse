@@ -230,21 +230,54 @@ mod metadata_tests {
     fn test_metadata_keys_iterator() {
         let mut metadata = Metadata::new();
 
+        metadata.insert("key3".to_string(), MetadataValue::Boolean(true));
         metadata.insert(
             "key1".to_string(),
             MetadataValue::Text("value1".to_string()),
         );
         metadata.insert("key2".to_string(), MetadataValue::Number(42));
-        metadata.insert("key3".to_string(), MetadataValue::Boolean(true));
 
+        // Sorted, whatever the insertion order.
         let keys: Vec<_> = metadata.keys().collect();
-        assert_eq!(keys.len(), 3);
+        assert_eq!(keys, ["key1", "key2", "key3"]);
+    }
 
-        // Check all keys are present (order doesn't matter with HashMap)
-        let key_strings: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
-        assert!(key_strings.contains(&"key1".to_string()));
-        assert!(key_strings.contains(&"key2".to_string()));
-        assert!(key_strings.contains(&"key3".to_string()));
+    /// Two equal metadata maps serialize to the same JSON, with keys in
+    /// sorted order, so CLI output is the same on every run.
+    #[test]
+    fn test_metadata_serializes_in_sorted_order() {
+        let build = || {
+            let mut metadata = Metadata::new();
+            for (i, key) in [
+                "title",
+                "author",
+                "page_count",
+                "creator",
+                "producer",
+                "subject",
+                "keywords",
+                "encrypted",
+                "pdf_version",
+                "created",
+                "modified",
+                "language",
+            ]
+            .iter()
+            .enumerate()
+            {
+                metadata.insert(key.to_string(), MetadataValue::Number(i as i64));
+            }
+            serde_json::to_string(&metadata).unwrap()
+        };
+        let first = build();
+        for _ in 0..20 {
+            assert_eq!(build(), first);
+        }
+        let value: serde_json::Value = serde_json::from_str(&first).unwrap();
+        let keys: Vec<&String> = value["fields"].as_object().unwrap().keys().collect();
+        let mut sorted = keys.clone();
+        sorted.sort();
+        assert_eq!(keys, sorted);
     }
 
     #[test]
