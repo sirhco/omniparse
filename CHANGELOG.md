@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cells (`parsers::document::MAX_XLSX_CELLS`) now fail with a parse error
   before any grid is built. Each sheet is now read once instead of twice,
   so the size check costs no time overall.
+- **With OCR on, a 3.6 KB image could be decoded to ~476 MB and run for
+  minutes.** OCR decoded the pixels with only the `image` crate's default
+  512 MB allocation limit. It now reads the size from the header first and
+  refuses images over 40 million pixels (`ocr::MAX_OCR_PIXELS`, an A4 page
+  at 600 dpi is ~35 MP), reporting `ocr_status=error`.
+- **Otsu thresholding (the default OCR binarization) overflowed on large
+  scans.** `imageproc::contrast::otsu_level` sums in u32, so over ~16.8
+  million pixels at one bright level (a 20 MP scan of a white page)
+  panicked in debug builds and gave a wrong threshold in release. omniparse
+  now computes the Otsu level itself, in u64; results are unchanged
+  otherwise.
 
 ## [0.5.1] - 2026-12-09
 

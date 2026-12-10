@@ -317,9 +317,9 @@ pub fn shared_ml_engine() -> Option<&'static MlOcrEngine> {
 
 /// Runtime dispatch entry point called by `run_ocr` when ML mode is enabled.
 pub fn run_ml_ocr(bytes: &[u8]) -> OcrAttempt {
-    let img = match image::load_from_memory(bytes) {
+    let img = match super::decode_for_ocr(bytes) {
         Ok(i) => i,
-        Err(e) => return OcrAttempt::Error(format!("image decode: {e}")),
+        Err(e) => return OcrAttempt::Error(e),
     };
     let engine = match shared_ml_engine() {
         Some(e) => e,

@@ -153,7 +153,7 @@ impl Preprocessor for ImageprocPreprocessor {
 
         gray = match &self.cfg.binarize {
             BinarizeMode::Otsu => {
-                let t = imageproc::contrast::otsu_level(&gray);
+                let t = otsu_level(&gray);
                 imageproc::contrast::threshold(&gray, t, imageproc::contrast::ThresholdType::Binary)
             }
             BinarizeMode::Sauvola { window, k, r } => sauvola(&gray, *window, *k, *r),
@@ -505,7 +505,7 @@ fn estimate_skew(gray: &GrayImage) -> Option<f32> {
     use imageproc::hough::{LineDetectionOptions, detect_lines};
 
     // Work on a binarized copy so Hough sees clean edges.
-    let threshold = imageproc::contrast::otsu_level(gray);
+    let threshold = otsu_level(gray);
     let bin =
         imageproc::contrast::threshold(gray, threshold, imageproc::contrast::ThresholdType::Binary);
 
@@ -551,4 +551,79 @@ fn rotate_gray(gray: &GrayImage, radians: f32) -> OcrResult<GrayImage> {
         Interpolation::Bilinear,
         Border::Constant(white),
     ))
+}
+
+/// Otsu threshold of an 8-bit grayscale image. Same algorithm and result as
+/// `imageproc::contrast::otsu_level` (0.27), which sums `level * count` in
+/// u32: more than ~16.8 million pixels at one bright level (a 20 MP scan of
+/// a white page) overflows it, panicking in debug builds and giving a wrong
+/// threshold in release. These sums are u64.
+pub(crate) fn otsu_level(image: &GrayImage) -> u8 {
+    let mut hist = [0u64; 256];
+    for pixel in image.pixels() {
+        hist[usize::from(pixel[0])] += 1;
+    }
+    let total_weight = u64::from(image.width()) * u64::from(image.height());
+    let total_pixel_sum: u64 = hist
+        .iter()
+        .enumerate()
+        .map(|(level, &count)| level as u64 * count)
+        .sum();
+
+    let mut background_pixel_sum = 0u64;
+    let mut background_weight = 0u64;
+    let mut largest_variance = 0f64;
+    let mut best_threshold = 0u8;
+
+    for (threshold, &count) in hist.iter().enumerate() {
+        background_weight += count;
+        if background_weight == 0 {
+            continue;
+        }
+        let foreground_weight = total_weight - background_weight;
+        if foreground_weight == 0 {
+            break;
+        }
+        background_pixel_sum += threshold as u64 * count;
+        let foreground_pixel_sum = total_pixel_sum - background_pixel_sum;
+
+        let background_mean = background_pixel_sum as f64 / background_weight as f64;
+        let foreground_mean = foreground_pixel_sum as f64 / foreground_weight as f64;
+        let variance = background_weight as f64
+            * foreground_weight as f64
+            * (background_mean - foreground_mean).powi(2);
+        if variance > largest_variance {
+            largest_variance = variance;
+            best_threshold = threshold as u8;
+        }
+    }
+    best_threshold
+}
+
+#[cfg(test)]
+mod otsu_tests {
+    use super::otsu_level;
+    use image::{GrayImage, Luma};
+
+    #[test]
+    fn matches_imageproc_on_ordinary_images() {
+        // A deterministic mix of intensities, small enough not to overflow.
+        let mut seed = 12345u32;
+        let img = GrayImage::from_fn(640, 480, |x, y| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let base = if (x / 40 + y / 30) % 3 == 0 { 40 } else { 200 };
+            Luma([(base + (seed >> 16) % 50) as u8])
+        });
+        assert_eq!(otsu_level(&img), imageproc::contrast::otsu_level(&img));
+    }
+
+    /// A 20 MP scan of a mostly white page: more than 2^32 / 255 pixels at
+    /// one level overflows imageproc's u32 sums.
+    #[test]
+    fn large_mostly_white_page_does_not_overflow() {
+        let img = GrayImage::from_fn(5000, 4000, |_, y| {
+            Luma([if (1000..1100).contains(&y) { 0 } else { 255 }])
+        });
+        assert_eq!(otsu_level(&img), 0);
+    }
 }

@@ -67,6 +67,11 @@ Skip it when:
   handles those — OCR adds no value and costs time).
 - Your inputs are text-based formats (HTML, Markdown, Office documents).
 
+OCR decodes every pixel, so images over 40 million pixels
+(`omniparse::ocr::MAX_OCR_PIXELS`, enough for an A4 page at 600 dpi) are
+not decoded. They still get width/height metadata, with `ocr_status=error`
+and the size in `ocr_error`. Downscale larger scans before extracting.
+
 ## Classical vs ML backend
 
 | Aspect               | Classical (`ocr`)               | ML (`ocr-ml`)                       |
