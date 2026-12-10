@@ -234,6 +234,7 @@ pub mod parsers;
 pub mod utils;
 
 use std::path::Path;
+use std::sync::OnceLock;
 
 // Re-export core types for convenience
 pub use core::result::{Content, ExtractionResult, Metadata, MetadataValue};
@@ -243,6 +244,14 @@ pub use core::{Error, Result};
 /// [`Metadata::created`] can be named as `omniparse::jiff::Timestamp` without a
 /// separate dependency.
 pub use jiff;
+
+/// The extractor behind the top-level `extract_*` functions, built on first use.
+/// Building one (detector patterns plus every parser) costs a few microseconds,
+/// which dominated small extractions when it was rebuilt on every call.
+fn shared_extractor() -> &'static core::Extractor {
+    static EXTRACTOR: OnceLock<core::Extractor> = OnceLock::new();
+    EXTRACTOR.get_or_init(core::Extractor::new)
+}
 
 /// Extract text and metadata from a file at the specified path.
 ///
@@ -287,7 +296,7 @@ pub use jiff;
 /// # Ok::<(), omniparse::Error>(())
 /// ```
 pub fn extract_from_path(path: impl AsRef<Path>) -> Result<ExtractionResult> {
-    let extractor = core::Extractor::new();
+    let extractor = shared_extractor();
     extractor.extract_from_path(path)
 }
 
@@ -326,7 +335,7 @@ pub fn extract_from_path(path: impl AsRef<Path>) -> Result<ExtractionResult> {
 /// # Ok::<(), omniparse::Error>(())
 /// ```
 pub fn extract_from_bytes(data: &[u8], mime_hint: Option<&str>) -> Result<ExtractionResult> {
-    let extractor = core::Extractor::new();
+    let extractor = shared_extractor();
     extractor.extract_from_bytes(data, mime_hint)
 }
 
@@ -432,7 +441,7 @@ pub async fn extract_from_path_async(path: impl AsRef<Path>) -> Result<Extractio
 
     // Use the synchronous extraction logic on the buffered data
     // We also need to detect the type from the path
-    let extractor = core::Extractor::new();
+    let extractor = shared_extractor();
     let detection = extractor.detector.detect_from_path(path)?;
 
     // Get the parser and parse the data

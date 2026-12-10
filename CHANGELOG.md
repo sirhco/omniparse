@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `extract_from_path`, `extract_from_bytes` and `extract_from_path_async` reuse one lazily built extractor instead of building the detector and every parser on each call. A small in-memory extraction drops from about 3.3 µs to 0.2 µs; results are unchanged.
+
 ## [0.6.1] - 2026-12-09
 
 ### Added
