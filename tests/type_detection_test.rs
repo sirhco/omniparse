@@ -625,3 +625,59 @@ fn test_ole2_fixtures_path_and_bytes_detection_agree() {
         assert_eq!(by_path.detected_by, DetectionMethod::MagicBytes, "{name}");
     }
 }
+
+#[test]
+fn test_email_detected_from_its_header_block() {
+    let detector = TypeDetector::new();
+    let detect = |data: &[u8]| detector.detect_from_bytes(data).mime_type;
+
+    let email = b"Return-Path: <a@example.com>\r\n\
+        Received: from mx.example.com\r\n\tby mail.example.org; Tue, 1 Dec 2026 10:00:00 +0000\r\n\
+        From: Alice <a@example.com>\r\nTo: b@example.com\r\nSubject: Hi\r\n\r\nBody\r\n";
+    assert_eq!(detect(email), "message/rfc822");
+
+    // The body may be 8-bit text that isn't UTF-8.
+    let latin1 = b"From: a@example.com\nTo: b@example.com\nDate: Tue, 1 Dec 2026 10:00:00 +0000\n\nCaf\xe9\n";
+    assert_eq!(detect(latin1), "message/rfc822");
+
+    // A header block longer than the detection sample still counts.
+    let mut long = b"From: a@example.com\nSubject: Hi\nMessage-ID: <x@example.com>\n".to_vec();
+    while long.len() < 9000 {
+        long.extend_from_slice(b"X-Filler: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n");
+    }
+    assert_eq!(detect(&long[..8192]), "message/rfc822");
+}
+
+#[test]
+fn test_text_with_colons_is_not_email() {
+    let detector = TypeDetector::new();
+    let detect = |data: &[u8]| detector.detect_from_bytes(data).mime_type;
+    for text in [
+        // Front matter: the first line is not a field.
+        &b"---\ntitle: Notes\nauthor: Me\ndate: 2026-12-01\n---\n\nText\n"[..],
+        // Fields, but none of From/Received.
+        b"Title: Notes\nAuthor: Me\nDate: 2026-12-01\n\nText\n",
+        // A From line followed by prose.
+        b"From: Alice\nthis is a note, not a header\n\nText\n",
+        // Too few fields.
+        b"From: Alice\nSubject: Hi\n\nText\n",
+        // Not terminated by a blank line and not truncated.
+        b"From: a@example.com\nTo: b@example.com\nSubject: Hi\n",
+    ] {
+        assert_ne!(
+            detect(text),
+            "message/rfc822",
+            "{}",
+            String::from_utf8_lossy(text)
+        );
+    }
+}
+
+#[test]
+fn test_email_with_mbox_envelope_line_is_detected() {
+    let detector = TypeDetector::new();
+    let data = b"From alice@example.com Tue Dec  1 10:00:00 2026\n\
+        Received: from mx.example.com\nFrom: alice@example.com\nTo: bob@example.com\n\
+        Subject: Saved by mutt\n\nHello\n";
+    assert_eq!(detector.detect_from_bytes(data).mime_type, "message/rfc822");
+}

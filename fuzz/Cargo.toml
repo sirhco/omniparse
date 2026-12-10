@@ -41,6 +41,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "eml"
+path = "fuzz_targets/eml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "xls"
 path = "fuzz_targets/xls.rs"
 test = false

@@ -44,6 +44,91 @@ pub trait Detector {
 /// How many leading bytes `detect_from_path` reads for detection.
 const DETECTION_SAMPLE_SIZE: usize = 8192;
 
+/// Header fields that mark a header block as an email message's.
+const EMAIL_HEADER_FIELDS: &[&str] = &[
+    "from",
+    "to",
+    "cc",
+    "subject",
+    "date",
+    "message-id",
+    "received",
+    "return-path",
+    "mime-version",
+    "reply-to",
+    "sender",
+    "delivered-to",
+    "in-reply-to",
+    "references",
+    "content-type",
+];
+
+/// Whether `data` starts with an email message's header block (RFC 5322):
+/// every line up to the first blank line is a `Name: value` field or a
+/// folded continuation, there are at least three fields, and they include
+/// `From` or `Received` plus two other common email fields.
+///
+/// A leading mbox envelope line (`From sender date`, no colon), as Unix
+/// mail tools save, is skipped.
+///
+/// Only the header block is inspected, and it need not be UTF-8, so a
+/// message with an 8-bit body is still recognised. When `truncated` is set
+/// the data is a prefix of a larger file, so a header block that runs to
+/// the end (minus a partial last line) is accepted.
+fn looks_like_email(data: &[u8], truncated: bool) -> bool {
+    let data = skip_mbox_envelope(data);
+    let mut fields = 0usize;
+    let mut known = std::collections::HashSet::new();
+    let mut lines = data.split(|&b| b == b'\n').peekable();
+    while let Some(line) = lines.next() {
+        // The last piece is either empty (the data ended with a newline) or
+        // an unterminated line, partial when the sample was truncated.
+        if lines.peek().is_none() && (truncated || line.is_empty()) {
+            break;
+        }
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            return fields >= 3
+                && (known.contains("from") || known.contains("received"))
+                && known.len() >= 3;
+        }
+        if line[0] == b' ' || line[0] == b'\t' {
+            if fields == 0 {
+                return false;
+            }
+            continue;
+        }
+        let Some(colon) = line.iter().position(|&b| b == b':') else {
+            return false;
+        };
+        let name = &line[..colon];
+        // RFC 5322 field-name: printable ASCII except ':' (and no spaces).
+        if name.is_empty() || name.len() > 76 || !name.iter().all(|&b| (33..=126).contains(&b)) {
+            return false;
+        }
+        fields += 1;
+        let name = String::from_utf8_lossy(name).to_ascii_lowercase();
+        if EMAIL_HEADER_FIELDS.contains(&name.as_str()) {
+            known.insert(name);
+        }
+    }
+    // No blank line: only a truncated sample may end inside the headers.
+    truncated
+        && fields >= 3
+        && (known.contains("from") || known.contains("received"))
+        && known.len() >= 3
+}
+
+/// `data` without a leading mbox envelope line (`From sender date`).
+pub(crate) fn skip_mbox_envelope(data: &[u8]) -> &[u8] {
+    if data.starts_with(b"From ")
+        && let Some(end) = data.iter().position(|&b| b == b'\n')
+    {
+        return &data[end + 1..];
+    }
+    data
+}
+
 /// Most rows inspected when deciding whether text is delimited data.
 const DELIMITED_SAMPLE_ROWS: usize = 50;
 
@@ -240,6 +325,13 @@ impl TypeDetector {
             return None;
         }
 
+        // An email's header block; checked before the UTF-8 test, since the
+        // body may be 8-bit text in another charset.
+        if looks_like_email(data, data.len() >= DETECTION_SAMPLE_SIZE) {
+            let confidence = calculate_confidence(DetectionMethod::ContentAnalysis);
+            return Some(("message/rfc822".to_string(), confidence));
+        }
+
         // Check if content is valid UTF-8 text
         if let Ok(text) = std::str::from_utf8(data) {
             // Check for JSON-like content
@@ -407,6 +499,7 @@ impl TypeDetector {
             "odt" => "application/vnd.oasis.opendocument.text",
             "rtf" => "application/rtf",
             "msg" => "application/vnd.ms-outlook",
+            "eml" => "message/rfc822",
 
             // Spreadsheets
             "xls" => "application/vnd.ms-excel",

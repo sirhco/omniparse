@@ -97,6 +97,8 @@ cfb = "0.17"
 # Already built for calamine; decode Outlook MSG 8-bit strings in their code page.
 codepage = "0.1"
 encoding_rs = "0.8"
+# Email (.eml) MIME parsing; 0BSD, MSRV 1.85.
+mailparse = "0.19"
 
 [features]
 default = ["pdf", "markdown", "svg", "webp", "epub", "mp3"]

@@ -22,6 +22,7 @@ seed doc     document/*.doc
 # fuzz/README.md for how the small copy was made.
 mkdir -p "$corpus/ppt" && cp "$root"/fuzz/seeds/ppt/* "$corpus/ppt/"
 seed msg     document/*.msg
+seed eml     document/*.eml
 seed xls     document/*.xls
 seed ooxml   document/*.docx document/*.xlsx document/*.pptx
 seed odf     document/*.odt document/*.ods document/*.odp document/*.epub

@@ -819,3 +819,32 @@ fn test_msg_is_detected_from_its_bytes_alone() {
     let result = omniparse::extract_from_bytes(&data, None).unwrap();
     assert_eq!(result.mime_type, "application/vnd.ms-outlook");
 }
+
+#[test]
+fn test_eml_parser_reads_the_sample_message() {
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("message/rfc822").unwrap();
+    let data = fs::read("test_data/document/sample.eml").unwrap();
+    let result = parser.parse(&data, "message/rfc822").unwrap();
+    assert_eq!(
+        result.metadata.get("message_id"),
+        Some(&MetadataValue::Text("<q4-report@example.com>".to_string()))
+    );
+    assert_eq!(
+        result.metadata.get("attachments"),
+        Some(&MetadataValue::List(vec![MetadataValue::Text(
+            "q4-report.csv (30 bytes)".to_string()
+        )]))
+    );
+    match &result.content {
+        Content::Text(t) => assert!(t.contains("Subject: Quarterly report – Q4 ✓"), "{t}"),
+        other => panic!("expected text, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_eml_is_detected_from_its_bytes_alone() {
+    let data = fs::read("test_data/document/sample.eml").unwrap();
+    let result = omniparse::extract_from_bytes(&data, None).unwrap();
+    assert_eq!(result.mime_type, "message/rfc822");
+}

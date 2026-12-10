@@ -32,6 +32,7 @@ const REQUIRED_MIME_TYPES: &[&str] = &[
     "application/msword",
     "application/vnd.ms-powerpoint",
     "application/vnd.ms-outlook",
+    "message/rfc822",
     // Images
     "image/jpeg",
     "image/jpg",
