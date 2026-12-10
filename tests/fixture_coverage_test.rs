@@ -15,6 +15,7 @@
 //! scripts/make_legacy_fixtures.sh                # doc, ppt, xls (needs LibreOffice)
 //! python3 scripts/make_gzip_fixtures.py          # .tar.gz, .csv.gz
 //! cargo run --example create_msg_fixture         # msg
+//! (test_data/document/sample.eml is written by hand)
 //! ```
 
 use omniparse::core::{Content, ExtractionResult, MetadataValue};
@@ -296,6 +297,25 @@ fn msg_fixture() {
         "{t}"
     );
     assert!(t.contains("Revenue grew 12% over Q3."), "{t}");
+    assert!(t.contains("- q4-report.csv (30 bytes)"), "{t}");
+}
+
+#[test]
+fn eml_fixture() {
+    let r = extract("test_data/document/sample.eml");
+    assert_eq!(r.mime_type, "message/rfc822");
+    assert_eq!(meta_text(&r, "subject"), "Quarterly report – Q4 ✓");
+    assert_eq!(meta_text(&r, "from"), "Alice Example <alice@example.com>");
+    assert_eq!(meta_text(&r, "to"), "Bob Example <bob@example.org>");
+    assert_eq!(meta_text(&r, "cc"), "Carol Example <carol@example.org>");
+    assert_eq!(meta_num(&r, "recipient_count"), 2);
+    assert_eq!(meta_num(&r, "attachment_count"), 1);
+    let t = text(&r);
+    assert!(
+        t.starts_with("From: Alice Example <alice@example.com>\n"),
+        "{t}"
+    );
+    assert!(t.contains("Revenue grew 12% over Q3 – see the"), "{t}");
     assert!(t.contains("- q4-report.csv (30 bytes)"), "{t}");
 }
 

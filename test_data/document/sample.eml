@@ -1,0 +1,43 @@
+Return-Path: <alice@example.com>
+Received: from mail.example.com (mail.example.com [192.0.2.10])
+	by mx.example.org with ESMTPS id abc123
+	for <bob@example.org>; Tue, 01 Dec 2026 10:00:05 +0000
+From: Alice Example <alice@example.com>
+To: Bob Example <bob@example.org>
+Cc: Carol Example <carol@example.org>
+Subject: =?UTF-8?Q?Quarterly_report_=E2=80=93_Q4_=E2=9C=93?=
+Date: Tue, 01 Dec 2026 11:00:00 +0100
+Message-ID: <q4-report@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed"
+
+This is a multi-part message in MIME format.
+
+--=_mixed
+Content-Type: multipart/alternative; boundary="=_alt"
+
+--=_alt
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hi Bob,
+
+The Q4 report is attached. Revenue grew 12% over Q3 =E2=80=93 see the
+attached CSV.
+
+Alice
+--=_alt
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Hi Bob,</p><p>The Q4 report is attached. Revenue grew 12% o=
+ver Q3 =E2=80=93 see the attached CSV.</p><p>Alice</p></body></html>
+--=_alt--
+
+--=_mixed
+Content-Type: text/csv; name="q4-report.csv"
+Content-Disposition: attachment; filename="q4-report.csv"
+Content-Transfer-Encoding: base64
+
+cXVhcnRlcixyZXZlbnVlClEzLDEwMApRNCwxMTIK
+--=_mixed--

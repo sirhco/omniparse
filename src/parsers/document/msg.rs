@@ -19,6 +19,7 @@ use crate::parsers::Parser;
 use crate::parsers::text::HtmlParser;
 use crate::utils::security::{FileSizeLimits, validate_file_size};
 
+use super::mail::{self, MAX_MSG_LISTED_ITEMS, Message};
 use super::ole::{self, Ole};
 
 const PT_LONG: u16 = 0x0003;
@@ -61,9 +62,6 @@ const ATTACHMENT_PREFIX: &str = "__attach_version1.0_#";
 /// and 8 bytes for a recipient or attachment.
 const MESSAGE_PROPERTIES_HEADER: usize = 32;
 const SUB_OBJECT_PROPERTIES_HEADER: usize = 8;
-
-/// Recipients or attachments listed beyond this many are counted but not read.
-pub const MAX_MSG_LISTED_ITEMS: usize = 1000;
 
 /// Most bytes read from any one property stream other than the body. Streams
 /// can share sectors, so this bounds the work a crafted file can cause.
@@ -127,91 +125,35 @@ impl Parser for MsgParser {
             bcc = props.string("", PID_DISPLAY_BCC);
         }
 
-        let sent = timestamp(&fixed, PID_CLIENT_SUBMIT_TIME);
-        let received = timestamp(&fixed, PID_MESSAGE_DELIVERY_TIME);
-
-        let mut metadata = Metadata::new();
-        let mut text_field = |key: &str, value: &Option<String>| {
-            if let Some(value) = value {
-                metadata.insert(key.to_string(), MetadataValue::Text(value.clone()));
-            }
-        };
-        text_field("subject", &subject);
-        text_field("title", &subject);
-        text_field("from", &from);
-        text_field("author", &from);
-        text_field("to", &to);
-        text_field("cc", &cc);
-        text_field("bcc", &bcc);
-        text_field("message_class", &props.string("", PID_MESSAGE_CLASS));
-        text_field("message_id", &props.string("", PID_INTERNET_MESSAGE_ID));
+        let mut extra = Metadata::new();
+        if let Some(class) = props.string("", PID_MESSAGE_CLASS) {
+            extra.insert("message_class".to_string(), MetadataValue::Text(class));
+        }
         for (key, pid) in [
-            ("sent", PID_CLIENT_SUBMIT_TIME),
-            ("received", PID_MESSAGE_DELIVERY_TIME),
             ("created", PID_CREATION_TIME),
             ("modified", PID_LAST_MODIFICATION_TIME),
         ] {
             if let Some(ts) = timestamp(&fixed, pid) {
-                metadata.insert(key.to_string(), MetadataValue::DateTime(ts));
-            }
-        }
-        metadata.insert(
-            "recipient_count".to_string(),
-            MetadataValue::Number(recipients.len() as i64),
-        );
-        metadata.insert(
-            "attachment_count".to_string(),
-            MetadataValue::Number(attachments.len() as i64),
-        );
-        if !attachments.is_empty() {
-            metadata.insert(
-                "attachments".to_string(),
-                MetadataValue::List(
-                    attachments
-                        .iter()
-                        .map(|a| MetadataValue::Text(a.clone()))
-                        .collect(),
-                ),
-            );
-        }
-        metadata.insert(
-            "body_format".to_string(),
-            MetadataValue::Text(body_format.to_string()),
-        );
-
-        let mut text = String::new();
-        for (label, value) in [
-            ("From", &from),
-            ("To", &to),
-            ("Cc", &cc),
-            ("Bcc", &bcc),
-            ("Date", &sent.or(received).map(|ts| ts.to_string())),
-            ("Subject", &subject),
-        ] {
-            if let Some(value) = value {
-                text.push_str(&format!("{label}: {value}\n"));
-            }
-        }
-        if !body.is_empty() {
-            if !text.is_empty() {
-                text.push('\n');
-            }
-            text.push_str(body.trim_end());
-            text.push('\n');
-        }
-        if !attachments.is_empty() {
-            text.push_str("\nAttachments:\n");
-            for attachment in &attachments {
-                text.push_str(&format!("- {attachment}\n"));
+                extra.insert(key.to_string(), MetadataValue::DateTime(ts));
             }
         }
 
-        Ok(ExtractionResult {
-            mime_type: mime_type.to_string(),
-            content: Content::Text(text),
-            metadata,
-            detection_confidence: 0.0,
-        })
+        Ok(Message {
+            subject,
+            from,
+            to,
+            cc,
+            bcc,
+            sent: timestamp(&fixed, PID_CLIENT_SUBMIT_TIME),
+            received: timestamp(&fixed, PID_MESSAGE_DELIVERY_TIME),
+            message_id: props.string("", PID_INTERNET_MESSAGE_ID),
+            recipient_count: recipients.len(),
+            body,
+            body_format,
+            attachments,
+            extra,
+        }
+        .into_result(mime_type))
     }
 }
 
@@ -384,12 +326,7 @@ fn timestamp(fixed: &HashMap<u16, (u16, u64)>, pid: u16) -> Option<jiff::Timesta
 /// `Name <email>`, or whichever of the two is present. An Exchange address
 /// (`/O=…`) is not an email address and is left out.
 fn address(name: Option<String>, email: Option<String>) -> Option<String> {
-    let email = email.filter(|e| !e.starts_with('/'));
-    match (name, email) {
-        (Some(name), Some(email)) if name != email => Some(format!("{name} <{email}>")),
-        (Some(name), _) => Some(name),
-        (None, email) => email,
-    }
+    mail::address(name, email.filter(|e| !e.starts_with('/')))
 }
 
 fn recipients_of_type(recipients: &[Recipient], kind: u64) -> Option<String> {

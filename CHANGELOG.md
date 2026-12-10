@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Email messages (`.eml`, `message/rfc822`). `EmlParser` reads the message with the `mailparse` crate (0BSD): subject, sender, To/Cc/Bcc, the `Date` header, the message ID, the first plain-text part (or the first HTML part as text) and the attachment list with decoded sizes. The content and metadata keys match the Outlook MSG parser. Detection recognises an email from its header block, so the `.eml` extension is not needed and an 8-bit body does not stop it; a leading mbox `From ` line is skipped. Before this, emails were detected as CSS or plain text. Files are limited to 100 MB.
+
 ## [0.6.4] - 2026-12-10
 
 ### Added

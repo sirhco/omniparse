@@ -286,6 +286,7 @@ impl Default for ParserRegistry {
         registry.register(Box::new(document::DocParser));
         registry.register(Box::new(document::PptParser));
         registry.register(Box::new(document::MsgParser));
+        registry.register(Box::new(document::EmlParser));
         #[cfg(feature = "epub")]
         registry.register(Box::new(document::EpubParser));
 

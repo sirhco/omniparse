@@ -8,6 +8,7 @@ for every parser. CI runs them weekly (`.github/workflows/fuzz.yml`).
 | `doc`     | Legacy Word (.doc)                                    |
 | `ppt`     | Legacy PowerPoint (.ppt)                              |
 | `msg`     | Outlook messages (.msg)                               |
+| `eml`     | Email messages (.eml)                                 |
 | `xls`     | Legacy Excel (.xls), via calamine                     |
 | `ooxml`   | DOCX, XLSX, PPTX                                      |
 | `odf`     | ODT, ODS, ODP, EPUB                                   |

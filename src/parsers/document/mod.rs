@@ -2,8 +2,10 @@
 
 mod doc;
 mod docx;
+mod eml;
 #[cfg(feature = "epub")]
 mod epub;
+mod mail;
 mod msg;
 mod odp;
 mod ods;
@@ -18,9 +20,11 @@ mod xlsx;
 
 pub use doc::DocParser;
 pub use docx::DocxParser;
+pub use eml::EmlParser;
 #[cfg(feature = "epub")]
 pub use epub::EpubParser;
-pub use msg::{MAX_MSG_LISTED_ITEMS, MsgParser};
+pub use mail::MAX_MSG_LISTED_ITEMS;
+pub use msg::MsgParser;
 pub use odp::OdpParser;
 pub use ods::OdsParser;
 pub use odt::OdtParser;

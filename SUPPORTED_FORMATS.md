@@ -29,6 +29,7 @@ This document provides a comprehensive list of all file formats supported by Omn
 | PPT | `.ppt` | `application/vnd.ms-powerpoint` | ✅ Supported |
 | PPTX | `.pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | ✅ Supported |
 | Outlook MSG | `.msg` | `application/vnd.ms-outlook` | ✅ Supported |
+| Email (EML) | `.eml` | `message/rfc822` | ✅ Supported |
 | ODS | `.ods` | `application/vnd.oasis.opendocument.spreadsheet` | ✅ Supported |
 | ODP | `.odp` | `application/vnd.oasis.opendocument.presentation` | ✅ Supported |
 
@@ -60,6 +61,7 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 | `application/vnd.ms-powerpoint` (.ppt) | ✅ **Supported** | Document |
 | `application/vnd.openxmlformats-officedocument.presentationml.presentation` (.pptx) | ✅ **Supported** | Document |
 | `application/vnd.ms-outlook` (.msg) | ✅ **Supported** | Document |
+| `message/rfc822` (.eml) | ✅ **Supported** | Document |
 | `application/rtf` | ✅ **Supported** | Document |
 | `application/vnd.oasis.opendocument.text` (.odt) | ✅ **Supported** | Document |
 | `application/vnd.oasis.opendocument.spreadsheet` (.ods) | ✅ **Supported** | Document |
@@ -368,6 +370,23 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 - **Limits**: Files up to 100 MB. At most 1000 recipients and 1000 attachments are read.
 - **Note**: A message whose only body is RTF (no plain-text or HTML body) gives the header block without a body
 
+### Email Message (EML)
+- **MIME Types**: `message/rfc822`
+- **Extensions**: `.eml`
+- **Features**:
+  - RFC 5322 / MIME parsing via `mailparse`: multipart messages, quoted-printable and base64, RFC 2047 encoded headers, any charset `encoding_rs` knows
+  - Detected from its header block (`From`/`Received` plus other common email fields, ended by a blank line), so it is recognised without the `.eml` extension and even when the body is not UTF-8; a leading mbox `From ` envelope line is skipped
+  - Body: the first plain-text part, or the first HTML part converted to text when there is no plain-text one
+  - Attachments (parts with `Content-Disposition: attachment` or a file name) are listed with their decoded size, not extracted; an attached message (`message/rfc822` part) is listed as `(embedded message)`
+- **Content**: The same layout as Outlook MSG: a `From:`/`To:`/`Cc:`/`Bcc:`/`Date:`/`Subject:` header block, the body, then an `Attachments:` list
+- **Metadata Extracted**: the same keys as Outlook MSG, except the MSG-only `message_class`, `received`, `created` and `modified`
+  - `subject` (also as `title`), `from` (also as `author`), `to`, `cc`, `bcc`
+  - `sent`: the `Date` header
+  - `message_id`
+  - `recipient_count`, `attachment_count`, `attachments` (list of `name (N bytes)`)
+  - `body_format`: `text`, `html` or `none`
+- **Limits**: Files up to 100 MB. At most 1000 attachments are listed. MIME nesting is limited to 100 levels (by `mailparse`).
+
 ### OpenDocument Text (ODT)
 - **MIME Types**: 
   - `application/vnd.oasis.opendocument.text`
@@ -597,6 +616,7 @@ The following formats have been recently added to Omniparse:
 - ✅ **PowerPoint** (`application/vnd.ms-powerpoint`, `.ppt`) - Old PowerPoint format
 - ✅ **PowerPoint PPTX** (`application/vnd.openxmlformats-officedocument.presentationml.presentation`, `.pptx`) - Modern PowerPoint format
 - ✅ **Outlook MSG** (`application/vnd.ms-outlook`, `.msg`) - Outlook saved messages via OLE2 parsing
+- ✅ **Email EML** (`message/rfc822`, `.eml`) - RFC 5322 / MIME email messages
 - ✅ **ODS** (`application/vnd.oasis.opendocument.spreadsheet`) - OpenDocument Spreadsheet
 - ✅ **ODP** (`application/vnd.oasis.opendocument.presentation`) - OpenDocument Presentation
 

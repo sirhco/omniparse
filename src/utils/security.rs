@@ -90,6 +90,9 @@ impl FileSizeLimits {
 
     /// Maximum size for Outlook MSG files (100 MB; attachments are stored inside)
     pub const MSG: usize = 100 * 1024 * 1024;
+
+    /// Maximum size for email (.eml) files (100 MB; attachments are stored inside)
+    pub const EML: usize = 100 * 1024 * 1024;
 }
 
 /// Validate file size against a maximum limit
