@@ -5,8 +5,7 @@
 //! per-user cache directory and verified against a pinned SHA-256.
 //!
 //! Gated by the `ocr-ml` Cargo feature. Runtime opt-in via the unified
-//! `OMNIPARSE_OCR=ml` env var (the legacy `OMNIPARSE_OCR=1 OMNIPARSE_OCR_ML=1`
-//! pair still works but emits a one-shot deprecation warning).
+//! `OMNIPARSE_OCR=ml` env var.
 //!
 //! # Model management
 //!
@@ -339,8 +338,8 @@ pub fn run_ml_ocr(bytes: &[u8]) -> OcrAttempt {
     }
 }
 
-/// Whether the ML backend is opted-in at runtime. Delegates to the unified
-/// `OMNIPARSE_OCR` reader so legacy `OMNIPARSE_OCR_ML=1` still works.
+/// Whether the ML backend is opted-in at runtime, via the unified
+/// `OMNIPARSE_OCR` reader.
 pub fn ml_enabled() -> bool {
     crate::ocr::ocr_mode() == crate::ocr::OcrMode::Ml
 }

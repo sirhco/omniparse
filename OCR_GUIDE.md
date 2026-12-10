@@ -49,8 +49,8 @@ A single switch controls which backend runs:
 | `ml`            | ocrs + rten ML backend (requires `ocr-ml` feature)      |
 
 > The previous two-variable scheme (`OMNIPARSE_OCR=1` plus
-> `OMNIPARSE_OCR_ML=1`) still works but prints a one-shot deprecation
-> warning. It will be removed in 0.5.
+> `OMNIPARSE_OCR_ML=1`) was removed in 0.5: `OMNIPARSE_OCR_ML` is ignored,
+> with a one-shot notice. Use `OMNIPARSE_OCR=ml`.
 
 ## When to enable OCR
 

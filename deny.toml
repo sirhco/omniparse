@@ -72,18 +72,6 @@ ignore = [
     # upgrades. Not a security vulnerability.
     "RUSTSEC-2025-0057",
 
-    # --- Optional OCR stack (imageproc 0.23) — not in the default build. ---
-    # Unmaintained-only advisories, no security impact, no upgrade path
-    # without the imageproc/image bump below:
-    "RUSTSEC-2025-0058", # custom_derive, via imageproc -> conv
-    "RUSTSEC-2024-0436", # paste, via imageproc -> nalgebra -> simba
-    "RUSTSEC-2021-0140", # rusttype, via imageproc
-    # Real nalgebra (0.30) vulnerabilities — bounds-check / soundness.
-    # Only reachable via the optional `ocr`/`ocr-ml`/`ocr-train` features.
-    # TODO: fix by bumping imageproc 0.23 -> 0.27 (requires image 0.24 ->
-    # 0.25 migration) + dirs 5 -> 6. Tracked in #9.
-    "RUSTSEC-2026-0116", # nalgebra
-    "RUSTSEC-2026-0117", # nalgebra
     # ttf-parser (unmaintained, not a vulnerability), only in opt-in
     # features: imageproc -> rusttype (ocr), ab_glyph (ocr-train), and
     # pdf-extract -> lopdf, where it reads fonts embedded in input PDFs.

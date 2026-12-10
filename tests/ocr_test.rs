@@ -291,7 +291,7 @@ fn engine_runs_end_to_end_with_custom_recognizer() {
     let mut glyph = image::imageops::crop_imm(&gray, 5, 5, 10, 10).to_image();
     // Binarize the training glyph so features match what recognition sees.
     let t = imageproc::contrast::otsu_level(&glyph);
-    glyph = imageproc::contrast::threshold(&glyph, t);
+    glyph = imageproc::contrast::threshold(&glyph, t, imageproc::contrast::ThresholdType::Binary);
     let protos = vec![Prototype {
         label: 'X',
         features: extract(&glyph),
