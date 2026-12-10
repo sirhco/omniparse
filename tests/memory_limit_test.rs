@@ -7,6 +7,8 @@
 //!   build a ~16 million cell grid (~514 MB), which the parser then copied.
 //! - XLSX, by the same mechanism: a 1.5 KB file with cells at A1 and XFD1000
 //!   asks calamine for a ~16 million cell grid when a sheet is read.
+//! - OCR, with the `image` JPEG: OCR decodes the pixels, so it must refuse an
+//!   image that large before decoding (`ocr` feature).
 //!
 //! A counting allocator measures each parse's peak heap use. (Own test
 //! binary: the global allocator applies to everything in it.)
@@ -146,5 +148,26 @@ fn sample_xlsx_parses_within_memory_limit() {
     let (result, peak) = peak_during(|| XlsxParser.parse(&data, XLSX_MIME));
     let result = result.unwrap();
     assert!(result.metadata.get("sheet_count").is_some());
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
+}
+
+/// OCR decodes pixels (metadata doesn't), so it must check the header's
+/// size first. `OMNIPARSE_OCR` is read on each call; the SERIAL lock keeps
+/// other tests from seeing it set.
+#[cfg(feature = "ocr")]
+#[test]
+fn ocr_refuses_huge_image_before_decoding() {
+    use omniparse::ocr::{OcrAttempt, run_ocr};
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/image/huge_dimensions.jpg").unwrap();
+    // SAFETY: tests in this binary take SERIAL before touching the
+    // environment or parsing, so nothing reads it concurrently.
+    unsafe { std::env::set_var("OMNIPARSE_OCR", "classical") };
+    let (attempt, peak) = peak_during(|| run_ocr(&data));
+    unsafe { std::env::remove_var("OMNIPARSE_OCR") };
+    match attempt {
+        OcrAttempt::Error(message) => assert!(message.contains("pixel limit"), "{message}"),
+        other => panic!("expected a size error, got {other:?}"),
+    }
     assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
 }

@@ -52,7 +52,7 @@ pub fn rasterize_glyph(font: &FontRef<'_>, ch: char, px_size: f32) -> Option<Gra
 
     // Binarize via Otsu so features line up with the recognizer's post-
     // preprocess crops.
-    let t = imageproc::contrast::otsu_level(&img);
+    let t = crate::ocr::preprocess::otsu_level(&img);
     let bin = imageproc::contrast::threshold(&img, t, imageproc::contrast::ThresholdType::Binary);
     Some(bin)
 }

@@ -773,6 +773,32 @@ fn build_engine_from_env() -> std::result::Result<OcrEngine, OcrError> {
     Ok(builder.build())
 }
 
+/// Largest image, in pixels, that OCR will decode: 40 million covers an A4
+/// page scanned at 600 dpi (~35 MP). The image parsers read metadata from
+/// the header alone, but OCR needs the pixels, and a few KB of JPEG can
+/// declare 65065 x 2439 (~159 MP, ~476 MB decoded; the `image` fuzz target
+/// found one). Bigger images are refused before decoding.
+pub const MAX_OCR_PIXELS: u64 = 40_000_000;
+
+/// Decode an image for OCR after checking its header against
+/// [`MAX_OCR_PIXELS`].
+pub(crate) fn decode_for_ocr(bytes: &[u8]) -> std::result::Result<image::DynamicImage, String> {
+    use image::ImageDecoder;
+    let decoder = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("image decode: {e}"))?
+        .into_decoder()
+        .map_err(|e| format!("image decode: {e}"))?;
+    let (width, height) = decoder.dimensions();
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_OCR_PIXELS {
+        return Err(format!(
+            "image is {width}x{height} ({pixels} pixels), over the OCR pixel limit of {MAX_OCR_PIXELS}"
+        ));
+    }
+    image::DynamicImage::from_decoder(decoder).map_err(|e| format!("image decode: {e}"))
+}
+
 /// Outcome of an OCR attempt from an image parser.
 #[derive(Clone, Debug)]
 pub enum OcrAttempt {
@@ -822,9 +848,9 @@ pub fn run_ocr(bytes: &[u8]) -> OcrAttempt {
     }
 
     let attempt = {
-        let img = match image::load_from_memory(bytes) {
+        let img = match decode_for_ocr(bytes) {
             Ok(i) => i,
-            Err(e) => return OcrAttempt::Error(format!("image decode: {e}")),
+            Err(e) => return OcrAttempt::Error(e),
         };
         let engine = match try_shared_engine() {
             Ok(engine) => engine,
