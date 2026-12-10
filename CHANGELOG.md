@@ -13,8 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - TIFF: a next-IFD offset that leads back into the IFD chain (found by the `image` fuzz target, a 134-byte file whose IFD points to itself) made page counting loop forever. Counting now stops at an IFD it has already seen.
-
-### Fixed
 - Zip bombs in DOCX, ODT and EPUB. Their parsers never ran the ZIP-bomb check that PPTX, XLSX, ODS and ODP already use (over 500 MB uncompressed, or over a 100:1 ratio), so a 286 KB DOCX declaring a 280 MiB `document.xml` peaked at 896 MB. They now refuse it before inflating anything.
 - Type detection read `mimetype` and `[Content_Types].xml` from a ZIP in full, before any parser's check ran; a bomb in `[Content_Types].xml` peaked at 768 MB. It now reads at most 256 bytes and 1 MiB of them.
 
