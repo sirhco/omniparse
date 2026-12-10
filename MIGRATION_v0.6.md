@@ -13,7 +13,7 @@ chrono is unmaintained (RUSTSEC-2026-0543).
 | `Metadata::created() -> Option<DateTime<Utc>>` | `Metadata::created() -> Option<jiff::Timestamp>` |
 | `Metadata::modified() -> Option<DateTime<Utc>>` | `Metadata::modified() -> Option<jiff::Timestamp>` |
 
-Add `jiff = "1"` to use the values. Common conversions:
+Add `jiff = "1"` to use the values, or (from 0.6.1) name them through the re-export `omniparse::jiff::Timestamp`. Common conversions:
 
 | chrono | jiff |
 |---|---|
@@ -24,9 +24,9 @@ Add `jiff = "1"` to use the values. Common conversions:
 
 If you need a `chrono` value during the move: `chrono::DateTime::from_timestamp(ts.as_second(), ts.subsec_nanosecond() as u32)`.
 
-Serialized results are compatible both ways: a date is still the RFC 3339 string `"2024-01-15T10:30:00Z"`, so JSON saved by 0.5 deserializes in 0.6, with one exception (below).
+Serialized dates keep their format: a date is still the RFC 3339 string `"2024-01-15T10:30:00Z"`. JSON written by 0.6 reads in 0.5, and JSON saved by 0.5 reads in 0.6, with one exception (below).
 
-jiff stops at the year 9999. A date beyond it (only possible from corrupt input) is now left out of the metadata. The same limit applies when reading JSON saved by 0.5: a date past 9999-12-30 (such as the placeholder `9999-12-31T23:59:59Z`) fails to deserialize, and because the date sits in the metadata map, the whole `ExtractionResult` fails, not just that field.
+jiff's range ends at 9999-12-30T22:00:00Z. A later date (only possible from corrupt input) is now left out of the metadata. That range also affects reading JSON saved by 0.5: a date after 9999-12-30T22:00:00Z (such as the placeholder `9999-12-31T23:59:59Z`) fails to deserialize, and because the date sits in the metadata map, the whole `ExtractionResult` fails, not just that field.
 
 Fractional seconds print with as few digits as needed (`.5`), where chrono's `to_rfc3339` printed 3, 6 or 9 (`.500`). omniparse's own dates are whole seconds, so its output is unaffected; this only matters for values you construct yourself.
 

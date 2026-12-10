@@ -703,3 +703,32 @@ fn test_all_parsers_have_names() {
         }
     }
 }
+
+#[test]
+fn test_tar_mtime_past_i64_is_unknown_not_negative() {
+    // A GNU header stores this mtime in base-256; `as i64` used to wrap it to -1
+    // (1969-12-31T23:59:59).
+    let mut header = tar::Header::new_gnu();
+    header.set_path("huge_mtime.txt").unwrap();
+    header.set_size(2);
+    header.set_mode(0o644);
+    header.set_mtime(u64::MAX);
+    header.set_cksum();
+    let mut builder = tar::Builder::new(Vec::new());
+    builder.append(&header, &b"hi"[..]).unwrap();
+    let data = builder.into_inner().unwrap();
+
+    let registry = ParserRegistry::default();
+    let parser = registry.get_parser("application/x-tar").unwrap();
+    let result = parser.parse(&data, "application/x-tar").unwrap();
+
+    let Some(MetadataValue::List(files)) = result.metadata.get("files") else {
+        panic!("Expected files metadata");
+    };
+    assert_eq!(
+        files,
+        &vec![MetadataValue::Text(
+            "huge_mtime.txt (size: 2, modified: unknown)".to_string()
+        )]
+    );
+}

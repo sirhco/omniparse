@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-09
+
+### Added
+- `omniparse::jiff` re-exports the `jiff` crate, so `MetadataValue::DateTime` and `Metadata::created()` / `modified()` values can be named as `omniparse::jiff::Timestamp` without a separate dependency.
+
+### Fixed
+- TAR: a modification time too large for a signed 64-bit number (possible in GNU base-256 headers) was wrapped to a negative date such as `1969-12-31T23:59:59`; it is now reported as `unknown`.
+- MIGRATION_v0.6.md: the exact jiff range end (9999-12-30T22:00:00Z) and which direction of JSON compatibility the exception applies to.
+- CHANGELOG version links pointed at the wrong repository and stopped at 0.3.0.
+
 ## [0.6.0] - 2026-12-09
 
 ### Changed
@@ -869,6 +879,16 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[0.3.0]: https://github.com/omniparse/omniparse/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/omniparse/omniparse/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/omniparse/omniparse/releases/tag/v0.1.0
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/sirhco/omniparse/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/sirhco/omniparse/compare/v0.5.3...v0.6.0
+[0.5.3]: https://github.com/sirhco/omniparse/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/sirhco/omniparse/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/sirhco/omniparse/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/sirhco/omniparse/compare/v0.4.5...v0.5.0
+[0.4.5]: https://github.com/sirhco/omniparse/compare/v0.4.4...v0.4.5
+[0.4.4]: https://github.com/sirhco/omniparse/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/sirhco/omniparse/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/sirhco/omniparse/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/sirhco/omniparse/compare/v0.2.1...v0.4.1
+[0.2.0]: https://github.com/sirhco/omniparse/releases/tag/v0.2.0

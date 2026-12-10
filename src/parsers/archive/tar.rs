@@ -39,7 +39,9 @@ impl TarParser {
                 .mtime()
                 .map_err(|e| Error::ParseError(format!("Invalid mtime in TAR: {}", e)))?;
 
-            let modified = jiff::Timestamp::from_second(mtime as i64).ok();
+            let modified = i64::try_from(mtime)
+                .ok()
+                .and_then(|secs| jiff::Timestamp::from_second(secs).ok());
 
             files.push(FileInfo {
                 path,
