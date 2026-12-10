@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- PDF decompression bombs. lopdf, the raw-scan fallback and pdf-extract inflate FlateDecode streams with no size limit, so a 286 KB PDF whose content stream inflates to 280 MiB peaked at 287 MB. Before any tier runs, the parser now counts (without storing) what the non-image FlateDecode streams inflate to, and refuses the file past 256 MiB or 50 times the file size, whichever is larger. Image streams are not counted, since text extraction never decodes them; the raw scan now skips them too.
+
 ## [0.6.2] - 2026-12-10
 
 ### Changed
