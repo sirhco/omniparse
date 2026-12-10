@@ -54,6 +54,7 @@ A Rust toolkit for detecting and extracting metadata, text, and content from hun
 ### Archive Formats
 - ZIP (with path-traversal detection via `contains_unsafe_paths` metadata)
 - TAR (with path-traversal detection)
+- gzip (`.gz`, `.tgz`, `.tar.gz`): decompressed with a size limit, then parsed as what is inside
 
 ## Installation
 

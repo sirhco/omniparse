@@ -13,6 +13,7 @@
 //! cargo run --example create_phase3_fixtures     # ods, odp
 //! cargo run --example create_coverage_fixtures   # html, css, rtf, md, svg, webp, mp3
 //! scripts/make_legacy_fixtures.sh                # doc, ppt, xls (needs LibreOffice)
+//! python3 scripts/make_gzip_fixtures.py          # .tar.gz, .csv.gz
 //! ```
 
 use omniparse::core::{Content, ExtractionResult, MetadataValue};
@@ -307,6 +308,25 @@ fn zip_fixture() {
     let r = extract("test_data/archive/sample.zip");
     assert_eq!(r.mime_type, "application/zip");
     assert_eq!(meta_num(&r, "file_count"), 2);
+}
+
+#[test]
+fn gzip_tar_fixture_lists_the_tar_inside() {
+    let r = extract("test_data/archive/sample.tar.gz");
+    assert_eq!(r.mime_type, "application/gzip");
+    assert_eq!(meta_text(&r, "compression"), "gzip");
+    assert_eq!(meta_text(&r, "inner_mime_type"), "application/x-tar");
+    assert_eq!(meta_text(&r, "original_filename"), "sample.tar");
+    assert_eq!(meta_num(&r, "file_count"), 4);
+    assert!(text(&r).contains("file1.txt"));
+}
+
+#[test]
+fn gzip_csv_fixture_is_parsed_as_csv_by_its_inner_name() {
+    let r = extract("test_data/archive/sample.csv.gz");
+    assert_eq!(r.mime_type, "application/gzip");
+    assert_eq!(meta_text(&r, "inner_mime_type"), "text/csv");
+    assert_eq!(meta_num(&r, "row_count"), 3);
 }
 
 // ---------------------------------------------------------------------------

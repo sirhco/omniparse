@@ -41,6 +41,8 @@ const REQUIRED_MIME_TYPES: &[&str] = &[
     "application/zip",
     "application/x-zip-compressed",
     "application/x-tar",
+    "application/gzip",
+    "application/x-gzip",
     "application/tar",
 ];
 

@@ -300,6 +300,7 @@ impl Default for ParserRegistry {
         // Register Phase 4 archive parsers
         registry.register(Box::new(archive::ZipParser));
         registry.register(Box::new(archive::TarParser));
+        registry.register(Box::new(archive::GzipParser));
 
         // Audio parsers (Phase 5)
         #[cfg(feature = "mp3")]

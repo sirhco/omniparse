@@ -13,6 +13,8 @@
 //!   `[Content_Types].xml`, which it reads to tell DOCX, XLSX and PPTX apart.
 //! - PDF: a 286 KB PDF whose FlateDecode content stream inflates to 280 MiB
 //!   was inflated in full to extract its text.
+//! - gzip: a 280 KB file of 280 MiB of zeros must be refused before it is
+//!   decompressed.
 //! - OCR, with the `image` JPEG: OCR decodes the pixels, so it must refuse an
 //!   image that large before decoding (`ocr` feature).
 //!
@@ -287,6 +289,19 @@ fn sample_pdfs_parse_within_memory_limit() {
             peak / (1024 * 1024)
         );
     }
+}
+
+#[test]
+fn gzip_bomb_is_rejected_before_decompressing() {
+    use omniparse::parsers::archive::GzipParser;
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let data = std::fs::read("test_data/archive/gzip_bomb.gz").unwrap();
+    let (result, peak) = peak_during(|| GzipParser.parse(&data, "application/gzip"));
+    let Err(err) = result else {
+        panic!("a gzip file inflating to 280 MiB should be refused, but parsed");
+    };
+    assert!(err.to_string().contains("inflate limit"), "{err}");
+    assert!(peak < LIMIT, "peak heap {} MB", peak / (1024 * 1024));
 }
 
 /// OCR decodes pixels (metadata doesn't), so it must check the header's

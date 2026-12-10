@@ -396,7 +396,7 @@ impl TypeDetector {
     }
 
     /// Detect from file extension as fallback
-    fn detect_from_extension(&self, path: &Path) -> Option<(String, f32)> {
+    pub(crate) fn detect_from_extension(&self, path: &Path) -> Option<(String, f32)> {
         let extension = path.extension()?.to_str()?.to_lowercase();
 
         let mime_type = match extension.as_str() {
@@ -430,7 +430,7 @@ impl TypeDetector {
             // Archives
             "zip" => "application/zip",
             "tar" => "application/x-tar",
-            "gz" => "application/gzip",
+            "gz" | "tgz" => "application/gzip",
             "bz2" => "application/x-bzip2",
             "7z" => "application/x-7z-compressed",
             "rar" => "application/x-rar-compressed",
