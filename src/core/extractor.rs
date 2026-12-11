@@ -146,6 +146,8 @@ impl Extractor {
     /// # Returns
     ///
     /// Returns an `ExtractionResult` with the extracted content and metadata.
+    /// Its `detection_confidence` is the detector's, or 1.0 when `mime_hint`
+    /// gave the type.
     ///
     /// # Errors
     ///
@@ -173,12 +175,13 @@ impl Extractor {
         data: &[u8],
         mime_hint: Option<&str>,
     ) -> Result<ExtractionResult> {
-        // Determine the MIME type
-        let mime_type = if let Some(hint) = mime_hint {
-            hint.to_string()
+        // Determine the MIME type. A hint skips detection, and the caller's
+        // type is taken as certain.
+        let (mime_type, confidence) = if let Some(hint) = mime_hint {
+            (hint.to_string(), 1.0)
         } else {
             let detection = self.detector.detect_from_bytes(data);
-            detection.mime_type
+            (detection.mime_type, detection.confidence)
         };
 
         // Get the appropriate parser
@@ -190,7 +193,9 @@ impl Extractor {
         // Parse the data
         let mut result = parser.parse(data, &mime_type)?;
 
-        // Set the MIME type in the result
+        // Replace the parser's placeholder with the detection's values, as
+        // `extract_from_path` does.
+        result.detection_confidence = confidence;
         result.mime_type = mime_type;
 
         Ok(result)

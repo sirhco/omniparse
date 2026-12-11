@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `extract_from_bytes` (and `Extractor::extract_from_bytes`) returned the parser's placeholder as `detection_confidence` instead of the detector's: for example 0.0 for Outlook MSG and email, and 1.0 for PDF. The web service's `/parse` endpoint reported the same values. It now reports the detector's confidence, as `extract_from_path` always did, or 1.0 when a MIME hint gave the type.
+
 ## [0.6.6] - 2026-12-10
 
 ### Changed

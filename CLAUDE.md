@@ -71,7 +71,7 @@ Performance tests in `tests/performance_test.rs` — targets documented in `PERF
 
 - Errors: return `crate::core::Error` variants. Use `Error::UnsupportedFormat(mime)` when registry misses; `Error::CorruptedFile(msg)` for malformed input; `Error::PartialExtraction { message, partial_result }` when some content extracted before failure.
 - Metadata: use `Metadata::set(key, MetadataValue::...)` with well-known keys (`title`, `author`, etc. — helpers on `Metadata`). Format-specific keys (`sheet_count`, `slide_count`) are free-form strings.
-- Confidence score must be populated on `ExtractionResult` — `Extractor` overwrites parser's value with detector's, so parsers can set any placeholder.
+- Confidence score must be populated on `ExtractionResult` — `Extractor` overwrites parser's value with detector's (in both `extract_from_path` and `extract_from_bytes`; a MIME hint gives 1.0), so parsers can set any placeholder.
 
 ## Docs index
 
