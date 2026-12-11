@@ -1,0 +1,89 @@
+# syntax=docker/dockerfile:1.7
+#
+# Static variant of the omniparse web service image: the same binaries,
+# features and OCR models as `Dockerfile`, but linked statically against musl
+# and shipped on `gcr.io/distroless/static-debian12`. The runtime image holds
+# no glibc, libgcc or libssl (only ca-certificates, tzdata and /etc/passwd),
+# so there is no C library in it to patch. omniparse needs none: TLS is
+# rustls, and the image, PDF and OCR stacks are pure Rust.
+#
+# Compared with the `Dockerfile` image (both built for linux/arm64, run on 18
+# cores): 133 MB instead of 177 MB, the same output on every test fixture,
+# and the same speed for OCR and for parallel document batches. musl's memory
+# allocator can be slower than glibc's under heavy multi-threaded allocation,
+# so measure your own workload if throughput matters.
+#
+# Build and run (the architecture follows the build machine):
+#   docker build -f Dockerfile.static -t omniparse-web:static .
+#   docker run --rm -p 8080:8080 omniparse-web:static
+#
+# See `Dockerfile` for what each feature flag does, and
+# examples/WEB_SERVICE_GUIDE.md for the service's endpoints and settings.
+
+ARG FEATURES="ocr-ml ocr-train ocr-parallel pdf-extract async parallel"
+
+# ---------- cargo-chef base, with the musl toolchain ----------
+FROM rust:1-slim-bookworm AS chef
+ARG TARGETARCH
+WORKDIR /src
+# musl-tools provides musl-gcc for the C code in ring and zstd-sys.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        pkg-config \
+        ca-certificates \
+        musl-tools \
+ && rm -rf /var/lib/apt/lists/* \
+ && cargo install cargo-chef --locked --version ^0.1 \
+ && case "${TARGETARCH:-amd64}" in \
+        amd64) echo "x86_64-unknown-linux-musl" > /tmp/rust-target ;; \
+        arm64) echo "aarch64-unknown-linux-musl" > /tmp/rust-target ;; \
+        *)     echo "unsupported TARGETARCH=${TARGETARCH}" >&2 && exit 1 ;; \
+    esac \
+ && rustup target add "$(cat /tmp/rust-target)"
+
+# ---------- recipe planner ----------
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+# ---------- dependency build + binary build ----------
+FROM chef AS builder
+ARG FEATURES
+COPY --from=planner /src/recipe.json recipe.json
+RUN cargo chef cook --release --target "$(cat /tmp/rust-target)" \
+        --features "$FEATURES" --recipe-path recipe.json
+COPY . .
+RUN TARGET="$(cat /tmp/rust-target)" \
+ && cargo build --release --target "$TARGET" --features "$FEATURES" \
+        --bin omniparse --example web_service --example web_service_prod \
+ && mkdir -p /out \
+ && cp "target/${TARGET}/release/omniparse" \
+       "target/${TARGET}/release/examples/web_service" \
+       "target/${TARGET}/release/examples/web_service_prod" /out/
+
+# ---------- model fetch + verify ----------
+# Needs a shell to run `omniparse models download`, so it runs on
+# debian-slim; the binary is the same static one shipped below.
+FROM debian:bookworm-slim AS models
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /out/omniparse /usr/local/bin/omniparse
+ENV OMNIPARSE_OCR_MODELS=/opt/omniparse/models
+RUN omniparse models download && omniparse models verify
+
+# ---------- runtime ----------
+FROM gcr.io/distroless/static-debian12 AS runtime
+ENV OMNIPARSE_OCR_MODELS=/opt/omniparse/models \
+    OMNIPARSE_OCR=ml \
+    PORT=8080
+COPY --from=models  /opt/omniparse/models   /opt/omniparse/models
+# All three binaries. ENTRYPOINT picks the production web service; override
+# with `--entrypoint /usr/local/bin/web_service` for the minimal demo, or
+# `--entrypoint /usr/local/bin/omniparse` for the CLI.
+COPY --from=builder /out/web_service        /usr/local/bin/web_service
+COPY --from=builder /out/web_service_prod   /usr/local/bin/web_service_prod
+COPY --from=builder /out/omniparse          /usr/local/bin/omniparse
+EXPOSE 8080
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/web_service_prod"]

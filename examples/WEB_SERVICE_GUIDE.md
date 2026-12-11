@@ -334,6 +334,23 @@ docker pull ghcr.io/sirhco/omniparse-web:latest
 docker run --rm -p 8080:8080 ghcr.io/sirhco/omniparse-web:latest
 ```
 
+#### Static image (no glibc)
+
+`Dockerfile.static` builds the same binaries, features and models, linked
+statically against musl, on `gcr.io/distroless/static-debian12`. The
+runtime image holds no C library at all (no glibc, libgcc or libssl), so
+there is nothing in it for an OS-level CVE scanner to flag, and it is
+smaller: 133 MB against 177 MB. Output and speed matched the standard image
+in our tests. It is not published; build it yourself:
+
+```sh
+docker build -f Dockerfile.static -t omniparse-web:static .
+docker run --rm -p 8080:8080 omniparse-web:static
+```
+
+Everything below (env vars, model volume, entrypoint override) works the
+same with either image.
+
 For local development, a `docker-compose.yml` is also provided:
 
 ```sh

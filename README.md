@@ -137,6 +137,8 @@ OMNIPARSE_OCR=classical omniparse scan.png
 Prefer a container? `docker run --rm -p 3000:3000 ghcr.io/sirhco/omniparse-web:latest`
 launches the Axum web service with ML models baked in (see
 [`Dockerfile`](Dockerfile) and [`examples/WEB_SERVICE_GUIDE.md`](examples/WEB_SERVICE_GUIDE.md)).
+For an image with no C library in it at all, build
+[`Dockerfile.static`](Dockerfile.static) (statically linked, on distroless/static).
 
 📖 **[Full OCR Guide →](OCR_GUIDE.md)** — backend chooser, model-cache CLI,
 training custom prototypes, tuning, debugging, library API, FAQ.
