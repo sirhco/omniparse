@@ -162,6 +162,8 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
 - **Features**:
   - RTF control word stripping
   - Plain text extraction
+  - `\'XX` bytes decoded in the document's code page (`\ansicpg`, Windows-1252 when absent), including multi-byte ones such as Big5 and Shift_JIS
+  - `\uN` Unicode characters (with their `\ucN` fallbacks dropped), and symbol words such as `\rquote`, `\emdash` and `\bullet`
   - Metadata extraction from \info group
   - Embedded object handling
 - **Metadata Extracted**:
@@ -362,7 +364,7 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - OLE2 container parsing of the message's MAPI properties ([MS-OXMSG])
   - Detected from the container's `__properties_version1.0` and `__substg1.0_*` entries, so it is recognised without the `.msg` extension
   - Unicode and 8-bit string properties; 8-bit strings are decoded in the message's code page (Big5, Shift_JIS, UTF-8, ...)
-  - Body: the plain-text body, or the HTML body converted to text when there is no plain-text one
+  - Body: the plain-text body; failing that, the HTML body converted to text; failing that, the compressed RTF body ([MS-OXRTFCP]) converted to text
   - Recipients by type (To, Cc, Bcc) with their SMTP addresses; Exchange-internal (`/O=...`) addresses are left out
   - Attachments are listed with their size, not extracted; an attached message is listed as `(embedded message)`
 - **Content**: A `From:`/`To:`/`Cc:`/`Bcc:`/`Date:`/`Subject:` header block, the body, then an `Attachments:` list
@@ -371,9 +373,8 @@ Omniparse currently supports **35+ MIME types** across **4 major categories**:
   - `sent`, `received`, `created`, `modified`: dates
   - `message_class` (e.g. `IPM.Note`), `message_id`
   - `recipient_count`, `attachment_count`, `attachments` (list of `name (N bytes)`)
-  - `body_format`: `text`, `html` or `none`
-- **Limits**: Files up to 100 MB. At most 1000 recipients and 1000 attachments are read.
-- **Note**: A message whose only body is RTF (no plain-text or HTML body) gives the header block without a body
+  - `body_format`: `text`, `html`, `rtf` or `none`
+- **Limits**: Files up to 100 MB. At most 1000 recipients and 1000 attachments are read. An RTF body may decompress to at most 20 MB (the RTF parser's limit); a larger or damaged one counts as no body.
 
 ### Email Message (EML)
 - **MIME Types**: `message/rfc822`

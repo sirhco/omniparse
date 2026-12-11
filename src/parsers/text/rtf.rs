@@ -3,23 +3,96 @@
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
 use crate::utils::security::{FileSizeLimits, validate_file_size};
+use encoding_rs::{Encoding, WINDOWS_1252};
 
 /// Parser for RTF (Rich Text Format) documents
 pub struct RtfParser;
 
+/// Extracted text under construction. Runs of `\'XX` bytes are collected
+/// and decoded together, because one character can take several bytes in
+/// code pages such as Big5 or Shift_JIS.
+struct TextBuilder {
+    text: String,
+    bytes: Vec<u8>,
+    encoding: &'static Encoding,
+    /// The first half of a surrogate pair written as two `\uN` words.
+    high_surrogate: Option<u16>,
+}
+
+impl TextBuilder {
+    fn new(encoding: &'static Encoding) -> Self {
+        Self {
+            text: String::new(),
+            bytes: Vec::new(),
+            encoding,
+            high_surrogate: None,
+        }
+    }
+
+    fn flush_bytes(&mut self) {
+        if !self.bytes.is_empty() {
+            let (decoded, _) = self.encoding.decode_without_bom_handling(&self.bytes);
+            self.text.push_str(&decoded);
+            self.bytes.clear();
+        }
+    }
+
+    fn push(&mut self, c: char) {
+        self.flush_bytes();
+        self.high_surrogate = None;
+        self.text.push(c);
+    }
+
+    fn push_byte(&mut self, byte: u8) {
+        self.high_surrogate = None;
+        self.bytes.push(byte);
+    }
+
+    /// One UTF-16 code unit from `\uN`. An unpaired surrogate is dropped.
+    fn push_utf16(&mut self, unit: u16) {
+        self.flush_bytes();
+        match unit {
+            0xD800..=0xDBFF => self.high_surrogate = Some(unit),
+            0xDC00..=0xDFFF => {
+                if let Some(high) = self.high_surrogate.take()
+                    && let Some(c) = char::decode_utf16([high, unit]).next().and_then(|r| r.ok())
+                {
+                    self.text.push(c);
+                }
+            }
+            _ => {
+                self.high_surrogate = None;
+                if let Some(c) = char::from_u32(unit.into()) {
+                    self.text.push(c);
+                }
+            }
+        }
+    }
+
+    fn finish(mut self) -> String {
+        self.flush_bytes();
+        self.text
+    }
+}
+
 impl RtfParser {
     /// Strip RTF control words and extract plain text
     fn strip_control_words(rtf: &str) -> String {
-        let mut result = String::new();
+        let mut out = TextBuilder::new(Self::code_page(rtf));
         let mut chars = rtf.chars().peekable();
-        let mut in_control_word = false;
         let mut brace_depth = 0;
         let mut skip_depth = Vec::new(); // Track depths where we should skip
+        // `\ucN` (fallback characters after each `\uN`) is scoped to its group.
+        let mut uc_stack: Vec<usize> = vec![1];
+        // Fallback characters still to drop after the last `\uN`.
+        let mut fallback = 0usize;
 
         while let Some(ch) = chars.next() {
             match ch {
                 '{' => {
                     brace_depth += 1;
+                    uc_stack.push(uc_stack.last().copied().unwrap_or(1));
+                    fallback = 0;
                     // Check if this is a group we should skip
                     if let Some(&'\\') = chars.peek() {
                         let mut temp_chars = chars.clone();
@@ -47,89 +120,145 @@ impl RtfParser {
                     if brace_depth > 0 {
                         brace_depth -= 1;
                     }
+                    if uc_stack.len() > 1 {
+                        uc_stack.pop();
+                    }
+                    fallback = 0;
                 }
                 '\\' => {
-                    // Skip everything if we're in a skip group
                     if !skip_depth.is_empty() {
+                        // An escaped brace must not change the group depth.
+                        if matches!(chars.peek(), Some('\\' | '{' | '}')) {
+                            chars.next();
+                        }
                         continue;
                     }
-
-                    in_control_word = true;
-
-                    // Check for special characters
-                    if let Some(&next_ch) = chars.peek() {
-                        match next_ch {
-                            '\'' => {
-                                // Hex encoded character: \'XX
-                                chars.next(); // consume '
-                                let hex1 = chars.next();
-                                let hex2 = chars.next();
-
-                                if let (Some(h1), Some(h2)) = (hex1, hex2) {
-                                    let hex_str = format!("{}{}", h1, h2);
-                                    if let Ok(byte) = u8::from_str_radix(&hex_str, 16) {
-                                        // Try to decode as Windows-1252 or Latin-1
-                                        result.push(byte as char);
-                                    }
+                    let Some(&next_ch) = chars.peek() else {
+                        break;
+                    };
+                    match next_ch {
+                        '\'' => {
+                            // A byte in the document's code page: \'XX
+                            chars.next();
+                            let hex: String = chars.by_ref().take(2).collect();
+                            if hex.len() == 2
+                                && let Ok(byte) = u8::from_str_radix(&hex, 16)
+                            {
+                                if fallback > 0 {
+                                    fallback -= 1;
+                                } else {
+                                    out.push_byte(byte);
                                 }
-                                in_control_word = false;
                             }
-                            '\\' | '{' | '}' => {
-                                // Escaped special characters
-                                chars.next();
-                                result.push(next_ch);
-                                in_control_word = false;
+                        }
+                        '\\' | '{' | '}' => {
+                            // Escaped special characters
+                            chars.next();
+                            if fallback > 0 {
+                                fallback -= 1;
+                            } else {
+                                out.push(next_ch);
                             }
-                            '\n' | '\r' => {
-                                // Control symbol followed by newline
-                                chars.next();
-                                in_control_word = false;
-                            }
-                            '*' => {
-                                // Skip control symbol - just consume it
-                                chars.next();
-                                in_control_word = false;
-                            }
-                            _ => {
-                                // Regular control word - consume until space or non-alphanumeric
-                                let mut control_word = String::new();
-                                while let Some(&c) = chars.peek() {
-                                    if c.is_alphanumeric() || c == '-' {
-                                        control_word.push(c);
-                                        chars.next();
-                                    } else {
-                                        break;
-                                    }
-                                }
-
-                                // Check for control words that should add text
-                                match control_word.as_str() {
-                                    "par" | "line" => result.push('\n'),
-                                    "tab" => result.push('\t'),
-                                    _ => {}
-                                }
-
-                                // Skip optional space after control word
-                                if let Some(&' ') = chars.peek() {
+                        }
+                        '~' => {
+                            chars.next();
+                            out.push('\u{a0}'); // non-breaking space
+                        }
+                        '_' => {
+                            chars.next();
+                            out.push('\u{2011}'); // non-breaking hyphen
+                        }
+                        c if c.is_ascii_alphabetic() => {
+                            // A control word: letters, then an optional
+                            // signed number, then an optional space.
+                            let mut word = String::new();
+                            while let Some(&c) = chars.peek() {
+                                if c.is_ascii_alphabetic() {
+                                    word.push(c);
                                     chars.next();
+                                } else {
+                                    break;
                                 }
-
-                                in_control_word = false;
                             }
+                            let mut param = String::new();
+                            if chars.peek() == Some(&'-') {
+                                param.push('-');
+                                chars.next();
+                            }
+                            while let Some(&c) = chars.peek() {
+                                if c.is_ascii_digit() {
+                                    param.push(c);
+                                    chars.next();
+                                } else {
+                                    break;
+                                }
+                            }
+                            if chars.peek() == Some(&' ') {
+                                chars.next();
+                            }
+                            let param: Option<i32> = param.parse().ok();
+
+                            match word.as_str() {
+                                "par" | "line" => out.push('\n'),
+                                "tab" => out.push('\t'),
+                                "lquote" => out.push('\u{2018}'),
+                                "rquote" => out.push('\u{2019}'),
+                                "ldblquote" => out.push('\u{201c}'),
+                                "rdblquote" => out.push('\u{201d}'),
+                                "emdash" => out.push('\u{2014}'),
+                                "endash" => out.push('\u{2013}'),
+                                "bullet" => out.push('\u{2022}'),
+                                "uc" => {
+                                    if let (Some(n), Some(top)) = (param, uc_stack.last_mut()) {
+                                        *top = usize::try_from(n).unwrap_or(0);
+                                    }
+                                }
+                                "u" => {
+                                    if let Some(n) = param {
+                                        // Values above 32767 are written as
+                                        // negative 16-bit numbers.
+                                        out.push_utf16(n as u16);
+                                        fallback = uc_stack.last().copied().unwrap_or(1);
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        _ => {
+                            // Any other control symbol (\*, \-, \| and the
+                            // like, or \ before a line break) adds no text.
+                            chars.next();
                         }
                     }
                 }
-                _ if !in_control_word && skip_depth.is_empty() && brace_depth > 0
+                _ if skip_depth.is_empty() && brace_depth > 0
                     // Regular text character
                     && ch != '\r' && ch != '\n' =>
                 {
-                    result.push(ch);
+                    if fallback > 0 {
+                        fallback -= 1;
+                    } else {
+                        out.push(ch);
+                    }
                 }
                 _ => {}
             }
         }
 
-        result.trim().to_string()
+        out.finish().trim().to_string()
+    }
+
+    /// The encoding of `\'XX` bytes, from `\ansicpgN`; Windows-1252 when the
+    /// document does not say or names a code page we cannot decode.
+    fn code_page(rtf: &str) -> &'static Encoding {
+        rtf.find("\\ansicpg")
+            .map(|at| &rtf[at + "\\ansicpg".len()..])
+            .and_then(|rest| {
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                digits.parse::<u16>().ok()
+            })
+            .and_then(codepage::to_encoding)
+            .unwrap_or(WINDOWS_1252)
     }
 
     /// Peek at the next control word without consuming characters
@@ -347,6 +476,48 @@ mod tests {
             Some(MetadataValue::Text(t)) => Some(t.clone()),
             _ => None,
         }
+    }
+
+    fn text_of(rtf: &[u8]) -> String {
+        match RtfParser.parse(rtf, "application/rtf").unwrap().content {
+            Content::Text(t) => t,
+            other => panic!("expected text, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn hex_escapes_use_windows_1252_by_default() {
+        assert_eq!(
+            text_of(b"{\\rtf1\\ansi other people\\'92s caf\\'e9 \\'80 5}"),
+            "other people\u{2019}s caf\u{e9} \u{20ac} 5"
+        );
+    }
+
+    #[test]
+    fn hex_escapes_use_the_declared_code_page() {
+        // Big5 (code page 950): A4 A4 A4 E5 is "中文".
+        assert_eq!(
+            text_of(b"{\\rtf1\\ansi\\ansicpg950 \\'a4\\'a4\\'a4\\'e5 test}"),
+            "\u{4e2d}\u{6587} test"
+        );
+    }
+
+    #[test]
+    fn unicode_escapes_replace_their_fallback() {
+        // \\uc1 (the default): one fallback character follows each \\u.
+        assert_eq!(text_of(b"{\\rtf1 caf\\u233?s}"), "caf\u{e9}s");
+        // \\uc2 with \\'xx fallbacks; a negative \\u is above U+7FFF.
+        assert_eq!(text_of(b"{\\rtf1\\uc2 \\u-3913\\'a4\\'a4 x}"), "\u{f0b7} x");
+        // A character outside the BMP, as a surrogate pair.
+        assert_eq!(text_of(b"{\\rtf1 \\u-10179?\\u-8704? ok}"), "\u{1f600} ok");
+    }
+
+    #[test]
+    fn symbol_control_words_become_characters() {
+        assert_eq!(
+            text_of(b"{\\rtf1 \\lquote a\\rquote  \\ldblquote b\\rdblquote  c\\emdash d\\endash e \\bullet  f\\~g\\-h\\_i}"),
+            "\u{2018}a\u{2019} \u{201c}b\u{201d} c\u{2014}d\u{2013}e \u{2022} f\u{a0}gh\u{2011}i"
+        );
     }
 
     #[test]

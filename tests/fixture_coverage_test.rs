@@ -278,6 +278,24 @@ fn ppt_fixture() {
 }
 
 #[test]
+fn msg_rtf_body_fixture() {
+    let r = extract("test_data/document/sample_rtf_body.msg");
+    assert_eq!(r.mime_type, "application/vnd.ms-outlook");
+    assert_eq!(meta_text(&r, "subject"), "Q4 report (RTF body)");
+    assert_eq!(meta_text(&r, "body_format"), "rtf");
+    let t = text(&r);
+    assert!(
+        t.contains("The Q4 report is attached \u{2013} revenue grew 12% over Q3."),
+        "{t}"
+    );
+    assert!(
+        t.contains("The caf\u{e9} r\u{e9}sum\u{e9} is in the Q4 folder\u{2019}s notes."),
+        "{t}"
+    );
+    assert!(t.contains("Alice"), "{t}");
+}
+
+#[test]
 fn msg_fixture() {
     let r = extract("test_data/document/sample.msg");
     assert_eq!(r.mime_type, "application/vnd.ms-outlook");
