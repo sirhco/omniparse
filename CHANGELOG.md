@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-11
+
 ### Added
 - Outlook MSG: a message whose only body is compressed RTF (`PidTagRtfCompressed`, as some Outlook versions save it) now has its body extracted, with `body_format` `rtf`. Before, it gave the header block with no body. The plain-text and HTML bodies still come first when present. New fixture: `test_data/document/sample_rtf_body.msg`.
 
@@ -932,7 +934,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.7...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.8...HEAD
+[0.6.8]: https://github.com/sirhco/omniparse/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/sirhco/omniparse/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/sirhco/omniparse/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/sirhco/omniparse/compare/v0.6.4...v0.6.5
