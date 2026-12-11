@@ -141,6 +141,8 @@ ocr-train = ["ocr", "dep:ab_glyph"]
 
 [dev-dependencies]
 futures = "0.3"
+# tests/ocr_ml_parallel_test.rs drives the OCR engine from rayon tasks
+rayon = "1.10"
 assert_cmd = "2.0"
 predicates = "3.0"
 tempfile = "3.8"

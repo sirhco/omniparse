@@ -305,7 +305,7 @@ pub fn shared_ml_engine() -> Option<&'static MlOcrEngine> {
     use std::sync::OnceLock;
     static ENGINE: OnceLock<Option<MlOcrEngine>> = OnceLock::new();
     ENGINE
-        .get_or_init(|| match MlOcrEngine::new() {
+        .get_or_init(|| match build_off_caller_thread() {
             Ok(engine) => Some(engine),
             Err(e) => {
                 eprintln!("omniparse: ML OCR init failed: {e}");
@@ -313,6 +313,23 @@ pub fn shared_ml_engine() -> Option<&'static MlOcrEngine> {
             }
         })
         .as_ref()
+}
+
+/// Build the engine on a new plain thread and wait for it.
+///
+/// Loading the models runs work on rten's thread pool. If the caller is a
+/// rayon worker (for example `process_files_parallel`), it would run other
+/// queued jobs while it waits for that pool. One of those jobs can be another
+/// file that needs OCR, which re-enters `ENGINE.get_or_init` on the thread
+/// that is already initialising it, and the process deadlocks. A thread
+/// blocked in `join` runs nothing else, so the re-entry cannot happen.
+fn build_off_caller_thread() -> OcrResult<MlOcrEngine> {
+    std::thread::Builder::new()
+        .name("omniparse-ocr-init".into())
+        .spawn(MlOcrEngine::new)
+        .map_err(OcrError::Io)?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// Runtime dispatch entry point called by `run_ocr` when ML mode is enabled.
