@@ -16,9 +16,10 @@ use std::io::Read;
 
 use crate::core::{Content, Error, ExtractionResult, Metadata, MetadataValue, Result};
 use crate::parsers::Parser;
-use crate::parsers::text::HtmlParser;
+use crate::parsers::text::{HtmlParser, RtfParser};
 use crate::utils::security::{FileSizeLimits, validate_file_size};
 
+use super::compressed_rtf;
 use super::mail::{self, MAX_MSG_LISTED_ITEMS, Message};
 use super::ole::{self, Ole};
 
@@ -40,6 +41,7 @@ const PID_DISPLAY_CC: u16 = 0x0E03;
 const PID_DISPLAY_TO: u16 = 0x0E04;
 const PID_MESSAGE_DELIVERY_TIME: u16 = 0x0E06;
 const PID_BODY: u16 = 0x1000;
+const PID_RTF_COMPRESSED: u16 = 0x1009;
 const PID_BODY_HTML: u16 = 0x1013;
 const PID_INTERNET_MESSAGE_ID: u16 = 0x1035;
 const PID_DISPLAY_NAME: u16 = 0x3001;
@@ -202,7 +204,27 @@ impl Properties<'_, '_> {
                 return Ok((text, "html"));
             }
         }
+        if let Some(text) = self.rtf_body(file_len) {
+            return Ok((text, "rtf"));
+        }
         Ok((String::new(), "none"))
+    }
+
+    /// The text of the compressed RTF body, which some messages carry
+    /// instead of a plain-text or HTML body. A body that will not
+    /// decompress or parse counts as missing.
+    fn rtf_body(&mut self, file_len: usize) -> Option<String> {
+        let packed = read_capped(
+            self.cf,
+            &substg("", PID_RTF_COMPRESSED, PT_BINARY),
+            file_len,
+        )?;
+        // No more than the RTF parser itself accepts.
+        let rtf = compressed_rtf::decompress(&packed, FileSizeLimits::RTF).ok()?;
+        match RtfParser.parse(&rtf, "application/rtf").ok()?.content {
+            Content::Text(text) => Some(text),
+            _ => None,
+        }
     }
 
     fn sub_storages(&mut self, prefix: &str) -> Vec<String> {
@@ -533,6 +555,50 @@ mod tests {
         assert_eq!(meta(&r, "to").as_deref(), Some("Bob; Carol"));
         assert_eq!(meta(&r, "body_format").as_deref(), Some("html"));
         assert!(text(&r).contains("Soup of the day"), "{}", text(&r));
+    }
+
+    #[test]
+    fn falls_back_to_the_compressed_rtf_body() {
+        // Big5 text in the RTF ("中文" is A4 A4 A4 E5), as Outlook writes it.
+        let rtf = b"{\\rtf1\\ansi\\ansicpg950\\deff0{\\fonttbl{\\f0 PMingLiU;}}\\pard\\f0 Hello \\'a4\\'a4\\'a4\\'e5 world\\rquote s\\par Second line}";
+        let packed = compressed_rtf::test_support::compress(rtf);
+        let data = build_msg(&[message(vec![
+            (PID_SUBJECT, Value::Unicode("RTF only")),
+            (PID_RTF_COMPRESSED, Value::Binary(&packed)),
+        ])]);
+        let r = parse(&data);
+        assert_eq!(meta(&r, "body_format").as_deref(), Some("rtf"));
+        assert!(
+            text(&r).contains("Hello \u{4e2d}\u{6587} world\u{2019}s\nSecond line"),
+            "{}",
+            text(&r)
+        );
+    }
+
+    #[test]
+    fn the_plain_and_html_bodies_win_over_rtf() {
+        let packed = compressed_rtf::test_support::compress(b"{\\rtf1 from RTF}");
+        let data = build_msg(&[message(vec![
+            (PID_BODY, Value::Unicode("from plain")),
+            (PID_RTF_COMPRESSED, Value::Binary(&packed)),
+        ])]);
+        let r = parse(&data);
+        assert_eq!(meta(&r, "body_format").as_deref(), Some("text"));
+        assert!(text(&r).contains("from plain"));
+        assert!(!text(&r).contains("from RTF"));
+    }
+
+    #[test]
+    fn a_damaged_rtf_body_counts_as_no_body() {
+        let mut packed = compressed_rtf::test_support::compress(b"{\\rtf1 lost}");
+        packed[8..12].copy_from_slice(b"????");
+        let data = build_msg(&[message(vec![
+            (PID_SUBJECT, Value::Unicode("Damaged")),
+            (PID_RTF_COMPRESSED, Value::Binary(&packed)),
+        ])]);
+        let r = parse(&data);
+        assert_eq!(meta(&r, "body_format").as_deref(), Some("none"));
+        assert_eq!(meta(&r, "subject").as_deref(), Some("Damaged"));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Document format parsers
 
+mod compressed_rtf;
 mod doc;
 mod docx;
 mod eml;

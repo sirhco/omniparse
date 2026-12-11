@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Outlook MSG: a message whose only body is compressed RTF (`PidTagRtfCompressed`, as some Outlook versions save it) now has its body extracted, with `body_format` `rtf`. Before, it gave the header block with no body. The plain-text and HTML bodies still come first when present. New fixture: `test_data/document/sample_rtf_body.msg`.
+
+### Fixed
+- RTF: `\'XX` bytes were decoded as Latin-1 whatever the document declared, so Windows-1252 punctuation such as `\'92` (’) became invisible control characters, and Big5 or Shift_JIS text became Latin-1 garbage. They are now decoded in the document's `\ansicpg` code page (Windows-1252 when absent). `\uN` Unicode escapes are decoded instead of leaving their `?` fallbacks, and `\lquote`, `\rquote`, `\ldblquote`, `\rdblquote`, `\emdash`, `\endash`, `\bullet`, `\~` and `\_` become their characters.
+
 ## [0.6.7] - 2026-12-10
 
 ### Added

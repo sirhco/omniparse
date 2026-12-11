@@ -1,6 +1,12 @@
-//! Write `test_data/document/sample.msg`, an Outlook message laid out as
-//! [MS-OXMSG] describes: MAPI properties in an OLE2 container. Run from the
-//! repository root:
+//! Write two Outlook messages laid out as [MS-OXMSG] describes: MAPI
+//! properties in an OLE2 container.
+//!
+//! - `test_data/document/sample.msg`: plain-text and HTML bodies, two
+//!   recipients and an attachment.
+//! - `test_data/document/sample_rtf_body.msg`: only a compressed RTF body,
+//!   as some Outlook versions save it.
+//!
+//! Run from the repository root:
 //!
 //! ```sh
 //! cargo run --example create_msg_fixture
@@ -24,7 +30,40 @@ enum Value<'a> {
 const SENT: u64 = 134_405_928_000_000_000;
 const RECEIVED: u64 = SENT + 50_000_000;
 
+/// This RTF, compressed with LZFu ([MS-OXRTFCP]) as `PidTagRtfCompressed`
+/// holds it:
+///
+/// ```text
+/// {\rtf1\ansi\ansicpg1252\fromtext \deff0{\fonttbl{\f0\fswiss Arial;}}\uc1\pard\plain\f0\fs20 Hi Bob,\par\par The Q4 report is attached \endash  revenue grew 12% over Q3.\par The caf\'e9 r\u233?sum\u233? is in the Q4 folder\rquote s notes.\par\par Alice\par}
+/// ```
+///
+/// Generated with the test compressor in
+/// `src/parsers/document/compressed_rtf.rs`; `tests/fixture_coverage_test.rs`
+/// checks the text it decodes to.
+const RTF_BODY_COMPRESSED: &[u8] = &[
+    0xc7, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x4c, 0x5a, 0x46, 0x75, 0x00, 0x00, 0x00, 0x00,
+    0x03, 0x00, 0x0a, 0x00, 0x72, 0x63, 0x70, 0x67, 0x31, 0x32, 0x35, 0xe2, 0x32, 0x03, 0x43, 0x74,
+    0x65, 0x78, 0x05, 0x41, 0x01, 0x03, 0x01, 0xf7, 0xaf, 0x02, 0xa4, 0x03, 0xe4, 0x07, 0x13, 0x02,
+    0x80, 0x7d, 0x0c, 0x60, 0x63, 0x00, 0x50, 0x01, 0x0b, 0x0f, 0x30, 0x20, 0x48, 0x69, 0x20, 0x42,
+    0x6f, 0x0c, 0x62, 0x2c, 0x0a, 0xa2, 0x0a, 0xa3, 0x54, 0x68, 0x65, 0x20, 0xa8, 0x51, 0x34, 0x20,
+    0x09, 0x70, 0x70, 0x09, 0x11, 0x20, 0x04, 0x00, 0xdc, 0x20, 0x61, 0x02, 0x40, 0x00, 0xd0, 0x13,
+    0xc0, 0x64, 0x03, 0x30, 0x09, 0xf0, 0xa0, 0x64, 0x61, 0x73, 0x68, 0x20, 0x14, 0x11, 0x76, 0x09,
+    0xf0, 0x1d, 0x0a, 0x50, 0x20, 0x09, 0xc1, 0x07, 0xe0, 0x0e, 0x20, 0x25, 0x20, 0x6f, 0x23, 0x16,
+    0x00, 0x05, 0xc0, 0x51, 0x33, 0x2e, 0x13, 0x67, 0x63, 0x61, 0x60, 0x66, 0x5c, 0x27, 0x65, 0x39,
+    0x14, 0x10, 0x0c, 0x60, 0x32, 0xc0, 0x33, 0x33, 0x3f, 0x73, 0x75, 0x6d, 0x18, 0x94, 0x14, 0x82,
+    0xd9, 0x0b, 0x80, 0x20, 0x74, 0x13, 0xc4, 0x02, 0x10, 0x6c, 0x04, 0x81, 0x00, 0x10, 0xa8, 0x71,
+    0x75, 0x6f, 0x0e, 0xb0, 0x20, 0x04, 0x20, 0x6e, 0x1b, 0x01, 0xa6, 0x73, 0x17, 0x63, 0x0a, 0xa3,
+    0x41, 0x6c, 0x0d, 0xe0, 0x65, 0x0a, 0xa2, 0x02, 0x7d, 0x1c, 0xf0,
+];
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    write_full_message()?;
+    write_rtf_body_message()?;
+    Ok(())
+}
+
+/// The message with plain-text and HTML bodies, recipients and an attachment.
+fn write_full_message() -> Result<(), Box<dyn std::error::Error>> {
     let mut cf = cfb::CompoundFile::create(Cursor::new(Vec::new()))?;
 
     // The named-property mapping storage every message carries; empty here.
@@ -106,6 +145,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     )?;
 
+    finish(cf, "test_data/document/sample.msg")
+}
+
+/// A message whose only body is compressed RTF.
+fn write_rtf_body_message() -> Result<(), Box<dyn std::error::Error>> {
+    let mut cf = cfb::CompoundFile::create(Cursor::new(Vec::new()))?;
+    cf.create_storage("/__nameid_version1.0")?;
+    for stream in ["00020102", "00030102", "00040102"] {
+        cf.create_stream(format!("/__nameid_version1.0/__substg1.0_{stream}"))?;
+    }
+    // No recipients or attachments: every id and count is zero.
+    write_object(
+        &mut cf,
+        "",
+        vec![0u8; 32],
+        &[
+            (0x001A, Value::Unicode("IPM.Note")),
+            (0x0037, Value::Unicode("Q4 report (RTF body)")),
+            (0x0C1A, Value::Unicode("Alice Example")),
+            (0x5D01, Value::Unicode("alice@example.com")),
+            (0x0E04, Value::Unicode("Bob Example")),
+            (0x1009, Value::Binary(RTF_BODY_COMPRESSED)),
+            (0x0039, Value::Time(SENT)),
+            (0x3FFD, Value::Long(1252)),
+        ],
+    )?;
+    finish(cf, "test_data/document/sample_rtf_body.msg")
+}
+
+/// Pin the storage times and write the container to `path`.
+fn finish(
+    mut cf: cfb::CompoundFile<Cursor<Vec<u8>>>,
+    path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     // Storages are stamped with the current time when created; pin them so
     // the output is the same on every run.
     let fixed_time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_796_119_200);
@@ -121,11 +194,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     cf.flush()?;
     let bytes = cf.into_inner().into_inner();
-    std::fs::write("test_data/document/sample.msg", &bytes)?;
-    println!(
-        "Wrote test_data/document/sample.msg ({} bytes)",
-        bytes.len()
-    );
+    std::fs::write(path, &bytes)?;
+    println!("Wrote {path} ({} bytes)", bytes.len());
     Ok(())
 }
 
