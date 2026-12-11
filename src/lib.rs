@@ -312,7 +312,9 @@ pub fn extract_from_path(path: impl AsRef<Path>) -> Result<ExtractionResult> {
 ///
 /// # Returns
 ///
-/// Returns an `ExtractionResult` with extracted content and metadata.
+/// Returns an `ExtractionResult` with extracted content and metadata. Its
+/// `detection_confidence` is the detector's, or 1.0 when `mime_hint` gave
+/// the type.
 ///
 /// # Errors
 ///

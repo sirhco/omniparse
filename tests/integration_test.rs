@@ -652,3 +652,44 @@ mod async_tests {
         );
     }
 }
+
+/// `extract_from_bytes` reports the detector's confidence, the same as
+/// `extract_from_path`, not the placeholder each parser sets.
+#[test]
+fn extract_from_bytes_reports_detection_confidence() {
+    let detector = omniparse::detection::TypeDetector::new();
+    let mut paths = vec![
+        "test_data/document/sample.msg",
+        "test_data/document/sample.eml",
+        "test_data/text/sample.json",
+        "test_data/image/sample.png",
+    ];
+    if cfg!(feature = "pdf") {
+        paths.push("test_data/document/sample.pdf");
+    }
+    for path in paths {
+        let data = std::fs::read(path).unwrap();
+        let detected = detector.detect_from_bytes(&data);
+        let result = omniparse::extract_from_bytes(&data, None).unwrap();
+        assert_eq!(result.mime_type, detected.mime_type, "{path}");
+        assert_eq!(
+            result.detection_confidence, detected.confidence,
+            "{path}: confidence"
+        );
+        let from_path = omniparse::extract_from_path(path).unwrap();
+        assert_eq!(
+            result.detection_confidence, from_path.detection_confidence,
+            "{path}: bytes and path disagree"
+        );
+    }
+}
+
+/// With a MIME hint, detection is skipped and the caller's type is taken as
+/// certain.
+#[test]
+fn extract_from_bytes_with_a_hint_reports_full_confidence() {
+    let data = std::fs::read("test_data/document/sample.msg").unwrap();
+    let result = omniparse::extract_from_bytes(&data, Some("application/vnd.ms-outlook")).unwrap();
+    assert_eq!(result.mime_type, "application/vnd.ms-outlook");
+    assert_eq!(result.detection_confidence, 1.0);
+}
