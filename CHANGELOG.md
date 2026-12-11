@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-10
+
 ### Added
 - `Dockerfile.static`: the web service image linked statically against musl, on `distroless/static-debian12`. Same binaries, features and models as `Dockerfile`, with no glibc, libgcc or libssl in the runtime image, and 133 MB instead of 177 MB. It is an example to build yourself, not a published image. See `examples/WEB_SERVICE_GUIDE.md`.
 
@@ -924,7 +926,8 @@ Breaking only for library callers of the OCR API and for anyone still using
 - Automatic type detection using magic bytes
 - Rich metadata extraction
 
-[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.6...HEAD
+[Unreleased]: https://github.com/sirhco/omniparse/compare/v0.6.7...HEAD
+[0.6.7]: https://github.com/sirhco/omniparse/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/sirhco/omniparse/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/sirhco/omniparse/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/sirhco/omniparse/compare/v0.6.3...v0.6.4
