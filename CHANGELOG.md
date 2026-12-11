@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `extract_from_bytes` (and `Extractor::extract_from_bytes`) returned the parser's placeholder as `detection_confidence` instead of the detector's: for example 0.0 for Outlook MSG and email, and 1.0 for PDF. The web service's `/parse` endpoint reported the same values. It now reports the detector's confidence, as `extract_from_path` always did, or 1.0 when a MIME hint gave the type.
+- ML OCR could deadlock when the first OCR call came from inside rayon tasks: `omniparse --parallel` on a batch of images (30 or more in testing) stopped with no CPU use and never finished, and `process_files_parallel` could do the same. While one worker loaded the models it picked up another file's job, which waited on the engine that worker was still building. The engine is now built on its own thread.
 
 ## [0.6.6] - 2026-12-10
 
