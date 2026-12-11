@@ -6,7 +6,8 @@ name: CI
 #     (the last also proves every target compiles with optional deps off).
 #   - msrv: rust-version 1.89 for every feature except ocr-ml, whose rten
 #     dependency needs Rust 1.94.
-# No job downloads ML OCR models: no test exercises the ocr-ml path.
+#   - ocr-ml: downloads the ML OCR models (cached between runs) and runs the
+#     tests that need them, plus a parallel OCR batch through the CLI.
 
 on:
   push:
@@ -64,6 +65,44 @@ jobs:
           key: ${{ matrix.name }}
       - run: cargo build --all-targets ${{ matrix.features }}
       - run: cargo test ${{ matrix.features }}
+
+  ocr-ml:
+    name: test (ML OCR, with models)
+    runs-on: ubuntu-latest
+    env:
+      OMNIPARSE_OCR_MODELS: ${{ github.workspace }}/.ocr-models
+      # Fail, rather than skip, any test that finds no models.
+      OMNIPARSE_REQUIRE_ML_MODELS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ocr-ml
+      # The model URLs and SHA-256s live in src/ocr/ml.rs.
+      - uses: actions/cache@v6
+        with:
+          path: .ocr-models
+          key: ocr-models-${{ hashFiles('src/ocr/ml.rs') }}
+      - run: cargo build --release --features "ocr-ml parallel" --bin omniparse
+      - name: Download and verify models
+        run: |
+          ./target/release/omniparse models download
+          ./target/release/omniparse models verify
+      - run: cargo test --release --features "ocr-ml parallel" --test ocr_ml_parallel_test
+      # A batch big enough that several workers reach the engine at once.
+      # omniparse 0.6.6 hung here forever, so the timeout turns a hang into
+      # a failure.
+      - name: Parallel OCR batch through the CLI
+        env:
+          OMNIPARSE_OCR: ml
+        run: |
+          files=()
+          for i in $(seq 64); do files+=(test_data/ocr/hello_world.png); done
+          timeout 300 ./target/release/omniparse --parallel --format json "${files[@]}" > ocr.json
+          found=$(grep -c HELLO ocr.json || true)
+          echo "OCR text found in $found of 64 results"
+          test "$found" -eq 64
 
   msrv:
     name: msrv (1.89, all features except ocr-ml)

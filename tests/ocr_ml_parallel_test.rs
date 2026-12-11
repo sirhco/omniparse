@@ -9,8 +9,10 @@
 //! forever. `omniparse --parallel` on a batch of images hit exactly this.
 //!
 //! Needs the ML models already in the cache. The test never downloads them;
-//! without them it skips with a message. To run it, fetch the models first:
-//! `cargo run --release --features ocr-ml -- models download`.
+//! without them it skips with a message, unless `OMNIPARSE_REQUIRE_ML_MODELS`
+//! is set (CI's `ocr-ml` job sets it), in which case it fails. To run it,
+//! fetch the models first: `cargo run --release --features ocr-ml -- models
+//! download`.
 
 #![cfg(all(feature = "ocr-ml", feature = "parallel"))]
 
@@ -28,6 +30,10 @@ fn building_the_ml_engine_inside_rayon_tasks_does_not_deadlock() {
         .map(|models| models.iter().all(|m| m.ok))
         .unwrap_or(false);
     if !models_ready {
+        assert!(
+            std::env::var_os("OMNIPARSE_REQUIRE_ML_MODELS").is_none(),
+            "OMNIPARSE_REQUIRE_ML_MODELS is set but the ML OCR models are not in the cache"
+        );
         eprintln!("skipping: ML OCR models are not in the cache (see the module docs)");
         return;
     }
